@@ -265,8 +265,8 @@
    26
   ],
   "lanterne_pied": [
-   50,
-   76
+   28,
+   92
   ],
   "lanterne_murale": [
    14,
@@ -499,6 +499,106 @@
   "epee": [
    20,
    20
+  ],
+  "etal_dos_1": [
+   77,
+   58
+  ],
+  "etal_dos_2": [
+   78,
+   58
+  ],
+  "etal_dos_3": [
+   77,
+   58
+  ],
+  "etal_dos_4": [
+   77,
+   58
+  ],
+  "etal_cote_1": [
+   37,
+   72
+  ],
+  "etal_cote_2": [
+   36,
+   72
+  ],
+  "etal_cote_3": [
+   37,
+   72
+  ],
+  "etal_cote_4": [
+   34,
+   72
+  ],
+  "etal_diag_1": [
+   72,
+   76
+  ],
+  "etal_diag_2": [
+   70,
+   76
+  ],
+  "etal_diag_3": [
+   68,
+   76
+  ],
+  "etal_diag_4": [
+   70,
+   76
+  ],
+  "etal_angle": [
+   77,
+   66
+  ],
+  "etal_double": [
+   93,
+   58
+  ],
+  "tente_marchand": [
+   77,
+   80
+  ],
+  "charrette_marchand": [
+   55,
+   46
+  ],
+  "maison_cote_1": [
+   138,
+   141
+  ],
+  "maison_dos_1": [
+   126,
+   141
+  ],
+  "muret_portail": [
+   106,
+   64
+  ],
+  "maison_cote_2": [
+   133,
+   165
+  ],
+  "maison_dos_2": [
+   136,
+   165
+  ],
+  "treille": [
+   99,
+   84
+  ],
+  "maison_cote_3": [
+   126,
+   152
+  ],
+  "maison_dos_3": [
+   142,
+   152
+  ],
+  "appentis": [
+   103,
+   90
   ]
  },
  "sols": {

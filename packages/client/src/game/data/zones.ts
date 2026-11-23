@@ -1,6 +1,6 @@
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
-import { ALTAR, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, PLAZA, propFootprint, TAVERNE } from './agoraLayout';
+import { ALTAR, AGORA_EDGE_SPAWN, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, propFootprint, TAVERNE } from './agoraLayout';
 
 export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur';
 
@@ -253,8 +253,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 72,
         h: 100,
         toZone: 'agora',
-        spawnX: AGORA_W - 130,
-        spawnY: PLAZA.y,
+        spawnX: AGORA_EDGE_SPAWN.east.x,
+        spawnY: AGORA_EDGE_SPAWN.east.y,
         label: "Cité de l'Agora"
       },
       {
@@ -450,8 +450,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 56,
         h: 88,
         toZone: 'agora',
-        spawnX: 120,
-        spawnY: PLAZA.y,
+        spawnX: AGORA_EDGE_SPAWN.west.x,
+        spawnY: AGORA_EDGE_SPAWN.west.y,
         label: "Cité de l'Agora"
       },
       {

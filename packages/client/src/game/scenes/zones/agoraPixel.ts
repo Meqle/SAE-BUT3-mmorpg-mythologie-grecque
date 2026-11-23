@@ -34,6 +34,45 @@ function shapePath(ctx: CanvasRenderingContext2D, shape: GroundShape, grow: numb
     ctx.arc(shape.cx, shape.cy, shape.r + grow, 0, Math.PI * 2);
     return;
   }
+  if (shape.kind === 'path') {
+    // rue : ligne brisee lissee (courbes de Bezier entre les milieux), peinte en trait epais
+    const p = shape.pts;
+    ctx.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length - 1; i++) {
+      const mx = (p[i][0] + p[i + 1][0]) / 2;
+      const my = (p[i][1] + p[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(p[i][0], p[i][1], mx, my);
+    }
+    ctx.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
+    return;
+  }
+  if (shape.kind === 'poly') {
+    // polygone (placette, ilot) aux bords legerement irreguliers
+    const p = shape.pts;
+    const cx = p.reduce((t, q) => t + q[0], 0) / p.length;
+    const cy = p.reduce((t, q) => t + q[1], 0) / p.length;
+    const pts: [number, number][] = [];
+    for (let i = 0; i < p.length; i++) {
+      const [ax, ay] = p[i];
+      const [bx, by] = p[(i + 1) % p.length];
+      const len = Math.hypot(bx - ax, by - ay);
+      const steps = Math.max(1, Math.round(len / 12));
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps;
+        let x = ax + (bx - ax) * t;
+        let y = ay + (by - ay) * t;
+        const d = Math.hypot(x - cx, y - cy) || 1;
+        const off = grow + (wobble ? wave(x + y, seed) * wobble : 0);
+        x += ((x - cx) / d) * off;
+        y += ((y - cy) / d) * off;
+        pts.push([x, y]);
+      }
+    }
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (const [x, y] of pts) ctx.lineTo(x, y);
+    ctx.closePath();
+    return;
+  }
   const x0 = shape.x - grow;
   const y0 = shape.y - grow;
   const x1 = shape.x + shape.w + grow;
@@ -78,6 +117,26 @@ function paintGround(): Texture {
 
   AGORA_GROUND.forEach((layer, i) => {
     const seed = i * 7.31;
+    if (layer.shape.kind === 'path') {
+      const w = layer.shape.w;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      shapePath(ctx, layer.shape, 0, 0, seed);
+      if (layer.border) {
+        ctx.strokeStyle = pattern(layer.border.tile);
+        ctx.lineWidth = w + layer.border.width * 2;
+        ctx.stroke();
+      }
+      if (layer.edge) {
+        ctx.strokeStyle = layer.edge.color;
+        ctx.lineWidth = w + layer.edge.width * 2;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = pattern(layer.tile);
+      ctx.lineWidth = w;
+      ctx.stroke();
+      return;
+    }
     if (layer.border) {
       shapePath(ctx, layer.shape, layer.border.width, layer.wobble ?? 0, seed);
       ctx.fillStyle = pattern(layer.border.tile);
