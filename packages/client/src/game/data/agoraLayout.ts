@@ -56,6 +56,12 @@ export interface GroundLayer {
   border?: { tile: SolName; width: number }; // bande de transition peinte sous la forme, un peu plus large
   edge?: { color: string; width: number }; // trait de bordure (margelle, quai)
   foam?: boolean; // ecume blanche sur le bord (eau)
+  // finition dessinee du bord : bordure de pierres (curb), trottoir + caniveau (street), touffes d'herbe (grass, sand),
+  // sable mouille (shore), bord de terre et cailloux (dirt)
+  trim?: 'curb' | 'street' | 'grass' | 'sand' | 'shore' | 'dirt';
+  tint?: string; // voile de couleur pose sur la tuile (contraste des rues)
+  water?: 'shallow' | 'deep'; // zone d'eau animee
+  quay?: boolean; // repeint apres la decoupe de l'eau
 }
 
 const rect = (x: number, y: number, w: number, h: number): GroundShape => ({ kind: 'rect', x, y, w, h });
@@ -66,60 +72,62 @@ const BIG = 400; // debord autour de la carte (vu par la marge de camera)
 
 export const AGORA_GROUND: GroundLayer[] = [
   { tile: 'herbe', shape: rect(-BIG, -BIG, AGORA_W + BIG * 2, AGORA_H + BIG * 2) },
-  // plage de sable au bord de la mer (ouest et sud)
-  { tile: 'sable', shape: rect(-BIG, QUAY_Y0 - 60, QUAY_X + 100 + BIG, AGORA_H + BIG), wobble: 14 },
-  { tile: 'sable', shape: rect(-BIG, SEA_Y - 90, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 14 },
-  // mer : eau claire pres du bord, eau profonde au large
-  { tile: 'eau_claire', shape: rect(-BIG, QUAY_Y0, QUAY_X + 12 + BIG, AGORA_H + BIG), wobble: 6, foam: true },
-  { tile: 'eau_claire', shape: rect(-BIG, SEA_Y, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 10, foam: true },
-  { tile: 'eau_profonde', shape: rect(-BIG, QUAY_Y0 + 70, QUAY_X - 150 + BIG, AGORA_H + BIG), wobble: 26 },
-  { tile: 'eau_profonde', shape: rect(-BIG, SEA_Y + 120, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 26 },
-  // sol de la cite (pave irregulier), bords francs vers la campagne
+  // plage de sable au bord de la mer (ouest et sud) : touffes d'herbe qui debordent sur le sable
+  { tile: 'sable', shape: rect(-BIG, QUAY_Y0 - 60, QUAY_X + 100 + BIG, AGORA_H + BIG), wobble: 14, trim: 'sand' },
+  { tile: 'sable', shape: rect(-BIG, SEA_Y - 90, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 14, trim: 'sand' },
+  // mer : eau claire pres du bord (sable mouille), eau profonde au large ; l'eau est animee (voir agoraPixel)
+  { tile: 'eau_claire', shape: rect(-BIG, QUAY_Y0, QUAY_X + BIG, AGORA_H + BIG), wobble: 4, trim: 'shore', water: 'shallow' },
+  { tile: 'eau_claire', shape: rect(-BIG, SEA_Y, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 10, trim: 'shore', water: 'shallow' },
+  { tile: 'eau_profonde', shape: rect(-BIG, QUAY_Y0 + 70, QUAY_X - 150 + BIG, AGORA_H + BIG), wobble: 26, water: 'deep' },
+  { tile: 'eau_profonde', shape: rect(-BIG, SEA_Y + 120, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 26, water: 'deep' },
+  // sol de la cite (pave irregulier) : bordure de pierres taillees et herbe qui deborde vers la campagne
   {
     tile: 'paves_mixtes',
     shape: poly([380, 330], [520, 190], [760, 140], [1000, 150], [1430, 140], [1700, 180], [1980, 230], [2150, 330], [2330, 470], [2330, 1390], [1500, 1396], [1000, 1392], [430, 1394], [380, 900]),
     wobble: 16,
-    border: { tile: 'paves_herbe', width: 24 }
+    trim: 'curb',
+    tint: 'rgba(70, 45, 25, 0.10)'
   },
   // quai de pierre grise du port
-  { tile: 'paves_gris', shape: rect(QUAY_X, QUAY_Y0 - 40, 130, SEA_Y - QUAY_Y0 - 30), edge: { color: '#4a4038', width: 3 } },
-  // jardins et jardinets
-  { tile: 'herbe', shape: poly([660, 900], [1080, 930], [1100, 1380], [650, 1384], [610, 1140]), wobble: 14, border: { tile: 'paves_herbe', width: 16 } },
+  { tile: 'paves_gris', shape: rect(QUAY_X, QUAY_Y0 - 40, 130, SEA_Y - QUAY_Y0 - 30), edge: { color: '#4a4038', width: 3 }, quay: true },
+  // jardins et jardinets (herbe sur le pave : margelle de pierre + touffes)
+  { tile: 'herbe', shape: poly([660, 900], [1080, 930], [1100, 1380], [650, 1384], [610, 1140]), wobble: 14, trim: 'grass' },
   { tile: 'herbe_fleurie', shape: poly([700, 1130], [960, 1120], [990, 1320], [720, 1330]), wobble: 16 },
-  { tile: 'herbe', shape: poly([890, 420], [1010, 430], [1020, 560], [910, 572]), wobble: 10, border: { tile: 'paves_herbe', width: 10 } },
-  { tile: 'herbe', shape: poly([1400, 430], [1560, 420], [1590, 560], [1410, 576]), wobble: 10, border: { tile: 'paves_herbe', width: 10 } },
-  { tile: 'herbe', shape: poly([2160, 880], [2330, 880], [2330, 1150], [2190, 1170], [2140, 1020]), wobble: 14, border: { tile: 'paves_herbe', width: 12 } },
-  { tile: 'herbe', shape: poly([440, 280], [560, 250], [580, 330], [460, 350]), wobble: 10, border: { tile: 'paves_herbe', width: 10 } },
-  { tile: 'herbe', shape: poly([2040, 380], [2190, 360], [2210, 470], [2060, 490]), wobble: 10, border: { tile: 'paves_herbe', width: 10 } },
-  // rues secondaires et ruelles
-  { tile: 'paves_gris', shape: path(RUELLE_W), border: { tile: 'paves_herbe', width: 6 } },
-  { tile: 'paves_gris', shape: path(RUELLE_E), border: { tile: 'paves_herbe', width: 6 } },
-  { tile: 'chemin_terre', shape: path(CHEMIN_JARDIN) },
-  { tile: 'chemin_terre', shape: path(CHEMIN_FORET) },
-  { tile: 'paves_clairs', shape: path(RUE_NW), border: { tile: 'paves_gris', width: 4 } },
-  { tile: 'paves_clairs', shape: path(RUE_NE), border: { tile: 'paves_gris', width: 4 } },
-  { tile: 'paves_clairs', shape: path(RUE_MARCHE), border: { tile: 'paves_gris', width: 4 } },
-  { tile: 'paves_clairs', shape: path(RUE_SUD), border: { tile: 'paves_gris', width: 4 } },
+  { tile: 'herbe', shape: poly([890, 420], [1010, 430], [1020, 560], [910, 572]), wobble: 10, trim: 'grass' },
+  { tile: 'herbe', shape: poly([1400, 430], [1560, 420], [1590, 560], [1410, 576]), wobble: 10, trim: 'grass' },
+  { tile: 'herbe', shape: poly([2160, 880], [2330, 880], [2330, 1150], [2190, 1170], [2140, 1020]), wobble: 14, trim: 'grass' },
+  { tile: 'herbe', shape: poly([440, 280], [560, 250], [580, 330], [460, 350]), wobble: 10, trim: 'grass' },
+  { tile: 'herbe', shape: poly([2040, 380], [2190, 360], [2210, 470], [2060, 490]), wobble: 10, trim: 'grass' },
+  // chemins de terre (bord sombre et cailloux)
+  { tile: 'chemin_terre', shape: path(CHEMIN_JARDIN), trim: 'dirt' },
+  { tile: 'chemin_terre', shape: path(CHEMIN_FORET), trim: 'dirt' },
+  // ruelles en pave gris, rues secondaires claires (trottoir + caniveau)
+  { tile: 'paves_gris', shape: path(RUELLE_W), trim: 'street' },
+  { tile: 'paves_gris', shape: path(RUELLE_E), trim: 'street' },
+  { tile: 'paves_clairs', shape: path(RUE_NW), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
+  { tile: 'paves_clairs', shape: path(RUE_NE), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
+  { tile: 'paves_clairs', shape: path(RUE_MARCHE), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
+  { tile: 'paves_clairs', shape: path(RUE_SUD), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
   // placettes irregulieres
-  { tile: 'dalles', shape: poly([520, 440], [640, 404], [700, 470], [690, 566], [600, 590], [520, 548]), wobble: 6, edge: { color: '#7d6a52', width: 2 } },
-  { tile: 'dalles', shape: poly([1830, 430], [1950, 404], [2014, 480], [1990, 566], [1880, 586], [1822, 520]), wobble: 6, edge: { color: '#7d6a52', width: 2 } },
-  { tile: 'paves_gris', shape: poly([430, 980], [600, 960], [646, 1060], [604, 1160], [430, 1166]), wobble: 6 },
+  { tile: 'dalles', shape: poly([520, 440], [640, 404], [700, 470], [690, 566], [600, 590], [520, 548]), wobble: 6, trim: 'curb' },
+  { tile: 'dalles', shape: poly([1830, 430], [1950, 404], [2014, 480], [1990, 566], [1880, 586], [1822, 520]), wobble: 6, trim: 'curb' },
+  { tile: 'paves_gris', shape: poly([430, 980], [600, 960], [646, 1060], [604, 1160], [430, 1166]), wobble: 6, trim: 'curb' },
   // place ronde du marche (sud-est) et cour de la forge
-  { tile: 'paves_gris', shape: circle(MARKET.x, MARKET.y, 214), edge: { color: '#4a4038', width: 2 } },
-  { tile: 'dalles_chevrons', shape: circle(MARKET.x, MARKET.y, 206), edge: { color: '#8a7559', width: 2 } },
-  { tile: 'dalles', shape: circle(MARKET.x, MARKET.y, 66), edge: { color: '#7d6a52', width: 2 } },
-  { tile: 'dalles', shape: poly([2090, 1244], [2296, 1240], [2310, 1334], [2084, 1338]), edge: { color: '#8a7559', width: 2 } },
-  // avenues principales (legerement courbes)
-  { tile: 'paves_clairs', shape: path(AVE_W), border: { tile: 'paves_gris', width: 5 } },
-  { tile: 'paves_clairs', shape: path(AVE_E), border: { tile: 'paves_gris', width: 5 } },
-  { tile: 'paves_clairs', shape: path(AVE_S), border: { tile: 'paves_gris', width: 5 } },
-  { tile: 'paves_clairs', shape: path(AVE_N), border: { tile: 'paves_gris', width: 5 } },
+  { tile: 'paves_gris', shape: circle(MARKET.x, MARKET.y, 214), trim: 'curb' },
+  { tile: 'dalles_chevrons', shape: circle(MARKET.x, MARKET.y, 204), edge: { color: '#8a7559', width: 2 } },
+  { tile: 'dalles', shape: circle(MARKET.x, MARKET.y, 66), trim: 'curb' },
+  { tile: 'dalles', shape: poly([2090, 1244], [2296, 1240], [2310, 1334], [2084, 1338]), trim: 'curb' },
+  // avenues principales (legerement courbes, plus claires que le sol de la ville)
+  { tile: 'paves_clairs', shape: path(AVE_W), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
+  { tile: 'paves_clairs', shape: path(AVE_E), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
+  { tile: 'paves_clairs', shape: path(AVE_S), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
+  { tile: 'paves_clairs', shape: path(AVE_N), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
   // parvis du temple
-  { tile: 'dalles', shape: poly([1040, 386], [1360, 386], [1336, 474], [1066, 474]), edge: { color: '#8a7559', width: 2 } },
+  { tile: 'dalles', shape: poly([1040, 386], [1360, 386], [1336, 474], [1066, 474]), trim: 'curb' },
   // grande place circulaire
-  { tile: 'paves_gris', shape: circle(PLAZA.x, PLAZA.y, PLAZA.r + 10), edge: { color: '#4a4038', width: 2 } },
+  { tile: 'paves_gris', shape: circle(PLAZA.x, PLAZA.y, PLAZA.r + 10), trim: 'curb' },
   { tile: 'dalles', shape: circle(PLAZA.x, PLAZA.y, PLAZA.r), edge: { color: '#7d6a52', width: 2 } },
-  { tile: 'dalles_losanges', shape: circle(PLAZA.x, PLAZA.y, 150), edge: { color: '#7d6a52', width: 2 } }
+  { tile: 'dalles_losanges', shape: circle(PLAZA.x, PLAZA.y, 150), trim: 'curb' }
 ];
 
 // tuiles posees une seule fois (pas en repetition)

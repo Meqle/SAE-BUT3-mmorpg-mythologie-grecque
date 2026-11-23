@@ -1,6 +1,8 @@
 // cite de l'Agora en pixel art : sol peint une fois dans une texture (tuiles MYTHOS),
-// decor en sprites tries par y avec les acteurs (le joueur passe derriere les maisons)
-import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+// decor en sprites tries par y avec les acteurs (le joueur passe derriere les maisons).
+// Finitions du sol dessinees a la peinture : bordures de pierres taillees, trottoirs et caniveaux,
+// touffes d'herbe qui debordent, sable mouille. L'eau (mer, ecume) est animee a part, sans repeindre le sol.
+import { Container, Graphics, Sprite, Text, TextStyle, Texture, TilingSprite } from 'pixi.js';
 import type { ZoneDefinition, ZonePortal } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
@@ -13,7 +15,6 @@ import {
   AGORA_PROPS,
   AGORA_STAMPS,
   AGORA_W,
-  FOUNTAIN,
   GroundLayer,
   GroundShape,
   isFlatProp,
@@ -24,39 +25,51 @@ import {
 } from '../../data/agoraLayout';
 
 const MARGIN = 200; // sol peint au-dela des bords de la carte (marge de camera)
+type Pt = [number, number];
 
 // bruit doux et reproductible pour des bords irreguliers
 const wave = (t: number, seed: number) => Math.sin(t * 0.021 + seed) * 0.55 + Math.sin(t * 0.057 + seed * 2.3) * 0.3 + Math.sin(t * 0.13 + seed * 4.1) * 0.15;
 
-function shapePath(ctx: CanvasRenderingContext2D, shape: GroundShape, grow: number, wobble: number, seed: number): void {
-  ctx.beginPath();
+function seeded(seed: number) {
+  let s = (seed * 2654435761) >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+// points du contour d'une forme fermee (rectangle / polygone ondules, cercle)
+function outline(shape: GroundShape, grow: number, wobble: number, seed: number): Pt[] {
   if (shape.kind === 'circle') {
-    ctx.arc(shape.cx, shape.cy, shape.r + grow, 0, Math.PI * 2);
-    return;
+    const n = Math.max(24, Math.round((shape.r * Math.PI * 2) / 8));
+    return Array.from({ length: n }, (_, i): Pt => {
+      const a = (i / n) * Math.PI * 2;
+      return [shape.cx + Math.cos(a) * (shape.r + grow), shape.cy + Math.sin(a) * (shape.r + grow)];
+    });
   }
-  if (shape.kind === 'path') {
-    // rue : ligne brisee lissee (courbes de Bezier entre les milieux), peinte en trait epais
-    const p = shape.pts;
-    ctx.moveTo(p[0][0], p[0][1]);
-    for (let i = 1; i < p.length - 1; i++) {
-      const mx = (p[i][0] + p[i + 1][0]) / 2;
-      const my = (p[i][1] + p[i + 1][1]) / 2;
-      ctx.quadraticCurveTo(p[i][0], p[i][1], mx, my);
-    }
-    ctx.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
-    return;
+  if (shape.kind === 'rect') {
+    const x0 = shape.x - grow;
+    const y0 = shape.y - grow;
+    const x1 = shape.x + shape.w + grow;
+    const y1 = shape.y + shape.h + grow;
+    if (!wobble) return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const step = 12;
+    const pts: Pt[] = [];
+    for (let x = x0; x < x1; x += step) pts.push([x, y0 + wave(x, seed) * wobble]);
+    for (let y = y0; y < y1; y += step) pts.push([x1 + wave(y, seed + 1) * wobble, y]);
+    for (let x = x1; x > x0; x -= step) pts.push([x, y1 + wave(x, seed + 2) * wobble]);
+    for (let y = y1; y > y0; y -= step) pts.push([x0 + wave(y, seed + 3) * wobble, y]);
+    return pts;
   }
   if (shape.kind === 'poly') {
-    // polygone (placette, ilot) aux bords legerement irreguliers
     const p = shape.pts;
     const cx = p.reduce((t, q) => t + q[0], 0) / p.length;
     const cy = p.reduce((t, q) => t + q[1], 0) / p.length;
-    const pts: [number, number][] = [];
+    const pts: Pt[] = [];
     for (let i = 0; i < p.length; i++) {
       const [ax, ay] = p[i];
       const [bx, by] = p[(i + 1) % p.length];
-      const len = Math.hypot(bx - ax, by - ay);
-      const steps = Math.max(1, Math.round(len / 12));
+      const steps = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 12));
       for (let k = 0; k < steps; k++) {
         const t = k / steps;
         let x = ax + (bx - ax) * t;
@@ -68,35 +81,136 @@ function shapePath(ctx: CanvasRenderingContext2D, shape: GroundShape, grow: numb
         pts.push([x, y]);
       }
     }
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (const [x, y] of pts) ctx.lineTo(x, y);
-    ctx.closePath();
-    return;
+    return pts;
   }
-  const x0 = shape.x - grow;
-  const y0 = shape.y - grow;
-  const x1 = shape.x + shape.w + grow;
-  const y1 = shape.y + shape.h + grow;
-  if (!wobble) {
-    ctx.rect(x0, y0, x1 - x0, y1 - y0);
-    return;
+  return [];
+}
+
+// points le long d'une rue (meme courbe lissee que la peinture : quadratiques entre les milieux)
+function streetPoints(shape: Extract<GroundShape, { kind: 'path' }>): Pt[] {
+  const p = shape.pts;
+  const out: Pt[] = [];
+  const quad = (a: Pt, c: Pt, b: Pt) => {
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]) + Math.hypot(b[0] - c[0], b[1] - c[1]);
+    const n = Math.max(2, Math.round(len / 6));
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      out.push([(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]]);
+    }
+  };
+  let start: Pt = p[0];
+  for (let i = 1; i < p.length - 1; i++) {
+    const mid: Pt = [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
+    quad(start, p[i], mid);
+    start = mid;
   }
-  const step = 12;
-  const pts: [number, number][] = [];
-  for (let x = x0; x < x1; x += step) pts.push([x, y0 + wave(x, seed) * wobble]);
-  for (let y = y0; y < y1; y += step) pts.push([x1 + wave(y, seed + 1) * wobble, y]);
-  for (let x = x1; x > x0; x -= step) pts.push([x, y1 + wave(x, seed + 2) * wobble]);
-  for (let y = y1; y > y0; y -= step) pts.push([x0 + wave(y, seed + 3) * wobble, y]);
+  const last = p[p.length - 1];
+  quad(start, [(start[0] + last[0]) / 2, (start[1] + last[1]) / 2], last);
+  out.push(last);
+  return out;
+}
+
+function tracePts(ctx: CanvasRenderingContext2D, pts: Pt[], closed: boolean): void {
+  ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (const [x, y] of pts) ctx.lineTo(x, y);
-  ctx.closePath();
+  if (closed) ctx.closePath();
+}
+
+function traceShape(ctx: CanvasRenderingContext2D, shape: GroundShape, grow: number, wobble: number, seed: number): void {
+  if (shape.kind === 'circle') {
+    ctx.beginPath();
+    ctx.arc(shape.cx, shape.cy, shape.r + grow, 0, Math.PI * 2);
+    return;
+  }
+  if (shape.kind === 'path') {
+    tracePts(ctx, streetPoints(shape), false);
+    return;
+  }
+  tracePts(ctx, outline(shape, grow, wobble, seed), true);
 }
 
 function imageOf(tex: Texture): CanvasImageSource {
   return tex.source.resource as CanvasImageSource;
 }
 
+// --- petits elements dessines pixel par pixel -----------------------------
+const GRASS = ['#3f6a22', '#55862c', '#6f9a3a', '#8cb94a'];
+// touffe d'herbe : quelques brins de 1 px de large, base sombre
+function tuft(ctx: CanvasRenderingContext2D, x: number, y: number, r: () => number): void {
+  const bx = Math.round(x);
+  const by = Math.round(y);
+  const blades = 3 + Math.floor(r() * 3);
+  for (let b = 0; b < blades; b++) {
+    const h = 2 + Math.floor(r() * 4);
+    const dx = b - Math.floor(blades / 2);
+    ctx.fillStyle = GRASS[1 + Math.floor(r() * 3)];
+    ctx.fillRect(bx + dx, by - h, 1, h);
+  }
+  ctx.fillStyle = GRASS[0];
+  ctx.fillRect(bx - Math.floor(blades / 2), by, blades, 1);
+}
+
+// normale vers l'exterieur pour chaque point d'un contour ferme (teste de quel cote est l'interieur)
+function outwardNormals(ctx: CanvasRenderingContext2D, pts: Pt[]): Pt[] {
+  tracePts(ctx, pts, true);
+  return pts.map((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    let nx = -(q[1] - p[1]) / len;
+    let ny = (q[0] - p[0]) / len;
+    if (ctx.isPointInPath(p[0] + nx * 4 + MARGIN, p[1] + ny * 4 + MARGIN)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    return [nx, ny];
+  });
+}
+
+// touffes le long d'un contour, decalees vers l'exterieur (side = 1) ou l'interieur (side = -1)
+function tuftsAlong(ctx: CanvasRenderingContext2D, pts: Pt[], side: 1 | -1, density: number, r: () => number): void {
+  const normals = outwardNormals(ctx, pts);
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    const steps = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 5));
+    for (let k = 0; k < steps; k++) {
+      if (r() > density) continue;
+      const t = k / steps;
+      const off = side * (r() * 4 - 0.5);
+      tuft(ctx, p[0] + (q[0] - p[0]) * t + normals[i][0] * off, p[1] + (q[1] - p[1]) * t + normals[i][1] * off + 2, r);
+    }
+  });
+}
+
+// bordure de pierres taillees : ligne d'ombre (bas-droite), pierres claires avec joints, surlignage (haut-gauche)
+function curbStroke(ctx: CanvasRenderingContext2D, trace: () => void, width: number): void {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.translate(1, 2);
+  trace();
+  ctx.strokeStyle = 'rgba(38, 26, 16, 0.55)';
+  ctx.lineWidth = width + 1;
+  ctx.stroke();
+  ctx.translate(-1, -2);
+  trace();
+  ctx.strokeStyle = '#cdbd9c';
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.setLineDash([1, 9]);
+  ctx.strokeStyle = '#7a6b55';
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.translate(-1, -1);
+  trace();
+  ctx.strokeStyle = 'rgba(250, 243, 226, 0.75)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
 // peint tout le sol de la cite dans un canvas, puis en fait une texture nette
+// (les zones d'eau sont decoupees : l'eau animee est dessous)
 function paintGround(): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = AGORA_W + MARGIN * 2;
@@ -115,50 +229,98 @@ function paintGround(): Texture {
     return p;
   };
 
-  AGORA_GROUND.forEach((layer, i) => {
+  const paintLayer = (layer: GroundLayer, i: number) => {
     const seed = i * 7.31;
-    if (layer.shape.kind === 'path') {
-      const w = layer.shape.w;
+    const r = seeded(i + 1);
+    const wob = layer.wobble ?? 0;
+    const shape = layer.shape;
+
+    if (shape.kind === 'path') {
+      const w = shape.w;
+      const trace = () => traceShape(ctx, shape, 0, 0, seed);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      shapePath(ctx, layer.shape, 0, 0, seed);
-      if (layer.border) {
-        ctx.strokeStyle = pattern(layer.border.tile);
-        ctx.lineWidth = w + layer.border.width * 2;
+      if (layer.trim === 'street') {
+        // trottoir de pierres claires + caniveau sombre le long de la chaussee
+        curbStroke(ctx, trace, w + 8);
+        trace();
+        ctx.strokeStyle = '#6a5c4a';
+        ctx.lineWidth = w + 2;
+        ctx.stroke();
+      } else if (layer.trim === 'dirt') {
+        trace();
+        ctx.strokeStyle = '#7d5230';
+        ctx.lineWidth = w + 4;
         ctx.stroke();
       }
-      if (layer.edge) {
-        ctx.strokeStyle = layer.edge.color;
-        ctx.lineWidth = w + layer.edge.width * 2;
-        ctx.stroke();
-      }
+      trace();
       ctx.strokeStyle = pattern(layer.tile);
       ctx.lineWidth = w;
       ctx.stroke();
+      if (layer.tint) {
+        ctx.strokeStyle = layer.tint;
+        ctx.stroke();
+      }
+      if (layer.trim === 'dirt') {
+        // cailloux sur les bords du chemin
+        const pts = streetPoints(shape);
+        for (let k = 0; k < pts.length; k += 2) {
+          if (r() > 0.45) continue;
+          const [x, y] = pts[k];
+          const a = r() * Math.PI * 2;
+          const d = w / 2 - 2 - r() * 6;
+          ctx.fillStyle = r() < 0.5 ? '#a89c88' : '#6b5f50';
+          ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 2, 1);
+        }
+      }
       return;
     }
+
+    const trace = (grow = 0) => traceShape(ctx, shape, grow, wob, seed);
+    if (layer.trim === 'shore') {
+      // sable mouille sous le bord de l'eau
+      trace();
+      ctx.strokeStyle = 'rgba(122, 82, 42, 0.32)';
+      ctx.lineWidth = 14;
+      ctx.stroke();
+    }
     if (layer.border) {
-      shapePath(ctx, layer.shape, layer.border.width, layer.wobble ?? 0, seed);
+      trace(layer.border.width);
       ctx.fillStyle = pattern(layer.border.tile);
       ctx.fill();
     }
-    shapePath(ctx, layer.shape, 0, layer.wobble ?? 0, seed);
+    trace();
     ctx.fillStyle = pattern(layer.tile);
     ctx.fill();
+    if (layer.tint) {
+      ctx.fillStyle = layer.tint;
+      ctx.fill();
+    }
     if (layer.edge) {
       ctx.strokeStyle = layer.edge.color;
       ctx.lineWidth = layer.edge.width;
       ctx.stroke();
     }
-    if (layer.foam) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 8;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    const pts = shape.kind === 'circle' ? outline(shape, 0, 0, seed) : outline(shape, 0, wob, seed);
+    if (layer.trim === 'curb') {
+      curbStroke(ctx, () => trace(), 4);
+      // bord de la ville vers la campagne : l'herbe deborde sur les pierres
+      if (layer.tile === 'paves_mixtes') tuftsAlong(ctx, outline(shape, 3, wob, seed), 1, 0.55, r);
+    } else if (layer.trim === 'grass') {
+      // jardin sur le pave : margelle cote pave, touffes qui debordent
+      curbStroke(ctx, () => trace(2), 3);
+      tuftsAlong(ctx, outline(shape, 4, wob, seed), 1, 0.5, r);
+    } else if (layer.trim === 'sand') {
+      // limite herbe / sable : liseré de sable sombre, touffes sur le sable
+      ctx.strokeStyle = '#c4935a';
       ctx.lineWidth = 2;
+      trace();
       ctx.stroke();
+      tuftsAlong(ctx, pts, -1, 0.5, r);
     }
-  });
+  };
+
+  AGORA_GROUND.forEach(paintLayer);
 
   // medaillon pose une fois, decoupe en disque avec une margelle de pierre
   for (const s of AGORA_STAMPS) {
@@ -185,29 +347,131 @@ function paintGround(): Texture {
   }
 
   // ombres douces au pied des objets (lumiere en haut a gauche : ombre vers le bas a droite)
-  ctx.fillStyle = 'rgba(40, 26, 14, 0.22)';
   for (const p of AGORA_PROPS) {
     if (isFlatProp(p.k) || isWaterProp(p.k)) continue;
     const [w] = DECOR_SIZES[p.k];
     const k = p.k as string;
-    const tree = /^(olivier|pin|citronnier|figuier)/.test(k);
-    const building = /^(maison|temple|stoa|tour|etal)/.test(k);
-    const rx = tree ? 34 : building ? w * 0.52 : w * 0.42;
-    const ry = tree ? 9 : building ? 9 : Math.max(3, Math.min(7, w * 0.12));
+    const tree = /^(olivier|pin|citronnier|figuier|cypres)/.test(k);
+    const building = /^(maison|temple|stoa|tour|appentis)/.test(k);
+    const rx = tree ? (k.startsWith('cypres') ? 22 : 38) : building ? w * 0.54 : w * 0.42;
+    const ry = tree ? 10 : building ? 11 : Math.max(3, Math.min(7, w * 0.12));
+    ctx.fillStyle = building ? 'rgba(40, 26, 14, 0.26)' : tree ? 'rgba(30, 40, 14, 0.30)' : 'rgba(40, 26, 14, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(p.x + rx * 0.12, p.y - (tree ? 6 : 2), rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x + rx * 0.16, p.y - (tree ? 5 : 1), rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // margelle du quai (pierres de bord, cote mer)
-  ctx.fillStyle = '#5b5047';
-  ctx.fillRect(QUAY_X - 4, QUAY_Y0 - 30, 8, SEA_Y - QUAY_Y0 - 50);
-  ctx.fillStyle = '#c9bca6';
-  for (let y = QUAY_Y0 - 26; y < SEA_Y - 84; y += 18) ctx.fillRect(QUAY_X - 3, y, 6, 14);
+  const paintQuayEdge = () => {
+    ctx.fillStyle = '#5b5047';
+    ctx.fillRect(QUAY_X - 4, QUAY_Y0 - 30, 8, SEA_Y - QUAY_Y0 - 50);
+    ctx.fillStyle = '#c9bca6';
+    for (let y = QUAY_Y0 - 26; y < SEA_Y - 84; y += 18) ctx.fillRect(QUAY_X - 3, y, 6, 14);
+  };
+
+  // decoupe de l'eau (l'eau animee est sous le sol), puis on repeint le quai qui deborde sur l'eau
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = '#000000'; // opaque : decoupe complete
+  AGORA_GROUND.forEach((layer, i) => {
+    if (layer.water !== 'shallow') return;
+    traceShape(ctx, layer.shape, 0, layer.wobble ?? 0, i * 7.31);
+    ctx.fill();
+  });
+  ctx.restore();
+  AGORA_GROUND.forEach((layer, i) => {
+    if (layer.quay) paintLayer(layer, i);
+  });
+  paintQuayEdge();
 
   const tex = Texture.from(canvas);
   tex.source.scaleMode = 'nearest';
   return tex;
+}
+
+// --- ecume animee -------------------------------------------------------------
+// seuil d'alpha : pixels entiers, pas de fondu
+function hardenAlpha(c: HTMLCanvasElement, rgb: [number, number, number] = [244, 251, 255], cut = 90): void {
+  const g = c.getContext('2d')!;
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] > cut) {
+      d[i] = rgb[0];
+      d[i + 1] = rgb[1];
+      d[i + 2] = rgb[2];
+      d[i + 3] = d[i + 3] > 200 ? 235 : 150;
+    } else d[i + 3] = 0;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+const FOAM_FRAMES = 4;
+
+// ecume le long du rivage : bandes limitees aux bords de l'eau, 4 images en boucle
+function shoreFoam(): { x: number; y: number; frames: Texture[] }[] {
+  const strips = [
+    { x: -MARGIN, y: QUAY_Y0 - 24, w: QUAY_X + MARGIN + 44, h: 48, clipX0: -MARGIN, clipX1: QUAY_X + 40 },
+    { x: QUAY_X - 24, y: QUAY_Y0 - 24, w: 48, h: SEA_Y - QUAY_Y0 + 18, clipX0: QUAY_X - 24, clipX1: QUAY_X + 24 },
+    { x: QUAY_X - 30, y: SEA_Y - 26, w: AGORA_W - QUAY_X + MARGIN + 30, h: 56, clipX0: QUAY_X + 4, clipX1: AGORA_W + MARGIN }
+  ];
+  const shallow = AGORA_GROUND.map((l, i) => ({ l, i })).filter(({ l }) => l.water === 'shallow');
+  return strips.map((s) => {
+    const frames: Texture[] = [];
+    for (let f = 0; f < FOAM_FRAMES; f++) {
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(s.w);
+      c.height = Math.ceil(s.h);
+      const g = c.getContext('2d')!;
+      g.translate(-s.x, -s.y);
+      g.beginPath();
+      g.rect(s.clipX0, s.y, s.clipX1 - s.clipX0, s.h);
+      g.clip();
+      for (const { l, i } of shallow) {
+        traceShape(g, l.shape, 0, l.wobble ?? 0, i * 7.31);
+        g.lineJoin = 'round';
+        g.strokeStyle = '#ffffff';
+        g.setLineDash([9, 4, 5, 7]);
+        g.lineDashOffset = -f * 4;
+        g.lineWidth = 3;
+        g.stroke();
+        // deuxieme vague, plus fine, un peu au large
+        traceShape(g, l.shape, -5 - (f % 2), l.wobble ?? 0, i * 7.31);
+        g.setLineDash([3, 8, 6, 9]);
+        g.lineDashOffset = f * 3;
+        g.lineWidth = 1.6;
+        g.stroke();
+      }
+      hardenAlpha(c);
+      const t = Texture.from(c);
+      t.source.scaleMode = 'nearest';
+      frames.push(t);
+    }
+    return { x: s.x, y: s.y, frames };
+  });
+}
+
+// anneau d'ecume (bateaux, phare, rochers) ou ligne d'ecume (pontons)
+function foamRing(rx: number, ry: number): Texture[] {
+  const frames: Texture[] = [];
+  for (let f = 0; f < FOAM_FRAMES; f++) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(rx * 2 + 10);
+    c.height = Math.ceil(ry * 2 + 10);
+    const g = c.getContext('2d')!;
+    g.beginPath();
+    g.ellipse(c.width / 2, c.height / 2, rx + (f % 2), ry + (f % 2) * 0.5, 0, 0, Math.PI * 2);
+    g.strokeStyle = '#ffffff';
+    g.setLineDash([6, 4, 3, 6]);
+    g.lineDashOffset = -f * 3;
+    g.lineWidth = 2.2;
+    g.stroke();
+    hardenAlpha(c);
+    const t = Texture.from(c);
+    t.source.scaleMode = 'nearest';
+    frames.push(t);
+  }
+  return frames;
 }
 
 function makeDoorLabel(text: string, x: number, y: number): Text {
@@ -248,23 +512,89 @@ function portalVisual(portal: ZonePortal) {
   return { glow, label };
 }
 
+
+// petits endroits d'eau des bassins et fontaines (pour les reflets qui scintillent)
+function basinWater(): { x: number; y: number; rx: number; ry: number }[] {
+  const out: { x: number; y: number; rx: number; ry: number }[] = [];
+  for (const p of AGORA_PROPS) {
+    if (p.k === 'bassin') out.push({ x: p.x, y: p.y - 24, rx: 24, ry: 6 });
+    if (p.k === 'fontaine_poseidon') out.push({ x: p.x, y: p.y - 34, rx: 30, ry: 6 });
+  }
+  return out;
+}
+
 export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   const back = new Container();
   const front = new Container();
+  const W = AGORA_W + MARGIN * 2;
+  const H = AGORA_H + MARGIN * 2;
+
+  // eau animee sous le sol : eau claire partout, eau profonde au large (masque), tuiles qui glissent en pixels entiers
+  const shallow = new TilingSprite({ texture: solTexture('eau_claire'), width: W, height: H });
+  const deep = new TilingSprite({ texture: solTexture('eau_profonde'), width: W, height: H });
+  shallow.position.set(-MARGIN, -MARGIN);
+  deep.position.set(-MARGIN, -MARGIN);
 
   const groundTex = paintGround();
+  // masque de l'eau profonde : memes contours ondules que la peinture (pochoir, bord net)
+  const deepMask = new Graphics();
+  AGORA_GROUND.forEach((layer, i) => {
+    if (layer.water !== 'deep') return;
+    deepMask.poly(outline(layer.shape, 0, layer.wobble ?? 0, i * 7.31).flat()).fill(0xffffff);
+  });
+  deep.mask = deepMask;
   const ground = new Sprite(groundTex);
   ground.position.set(-MARGIN, -MARGIN);
-  back.addChild(ground);
+  back.addChild(shallow, deep, deepMask, ground);
 
-  // reflets scintillants sur la mer
+  // ecume du rivage et autour des bateaux / pontons / rochers, 4 images en boucle
+  const foamSprites: { s: Sprite; frames: Texture[]; ph: number }[] = [];
+  for (const strip of shoreFoam()) {
+    const s = new Sprite(strip.frames[0]);
+    s.position.set(strip.x, strip.y);
+    back.addChild(s);
+    foamSprites.push({ s, frames: strip.frames, ph: 0 });
+  }
+  const ringCache = new Map<string, Texture[]>();
+  const ring = (rx: number, ry: number) => {
+    const key = `${Math.round(rx)}x${Math.round(ry)}`;
+    let t = ringCache.get(key);
+    if (!t) {
+      t = foamRing(Math.round(rx), Math.round(ry));
+      ringCache.set(key, t);
+    }
+    return t;
+  };
+  const foamAt = (x: number, y: number, rx: number, ry: number, ph: number) => {
+    const frames = ring(rx, ry);
+    const s = new Sprite(frames[0]);
+    s.anchor.set(0.5);
+    s.position.set(Math.round(x), Math.round(y));
+    back.addChild(s);
+    foamSprites.push({ s, frames, ph });
+  };
+  AGORA_PROPS.forEach((p, i) => {
+    const [w] = DECOR_SIZES[p.k];
+    if (p.k === 'trireme' || p.k === 'marchand') foamAt(p.x, p.y - 34, w * 0.36, 12, i);
+    else if (p.k === 'barque' || p.k === 'barque_filet') foamAt(p.x, p.y - 20, w * 0.42, 9, i);
+    else if (p.k === 'phare') foamAt(p.x, p.y - 8, w * 0.46, 10, i);
+    else if (p.k === 'rocher' && p.y > SEA_Y) foamAt(p.x, p.y - 8, w * 0.46, 8, i);
+    else if (p.k === 'ponton_v') foamAt(p.x, p.y - 4, w * 0.55, 4, i);
+    else if (p.k === 'ponton_h') foamAt(p.x, p.y - 3, w * 0.5, 4, i);
+  });
+
+  // reflets scintillants sur la mer et dans les bassins (pixels blancs qui clignotent)
   const glints = new Graphics();
   const glintSpots: [number, number, number][] = [];
-  for (let i = 0; i < 70; i++) {
+  const r = seeded(99);
+  for (let i = 0; i < 90; i++) {
     const west = i % 3 === 0;
-    const x = west ? -180 + ((i * 97) % (QUAY_X + 150)) : -150 + ((i * 263) % (AGORA_W + 300));
-    const y = west ? QUAY_Y0 + 20 + ((i * 131) % (AGORA_H - QUAY_Y0)) : SEA_Y + 30 + ((i * 53) % 260);
-    glintSpots.push([x, y, i * 1.7]);
+    const x = west ? -180 + r() * (QUAY_X + 120) : -150 + r() * (AGORA_W + 300);
+    const y = west ? QUAY_Y0 + 30 + r() * (SEA_Y - QUAY_Y0) : SEA_Y + 30 + r() * 300;
+    glintSpots.push([Math.round(x), Math.round(y), r() * 6.28]);
+  }
+  for (const b of basinWater()) {
+    for (let k = 0; k < 5; k++) glintSpots.push([Math.round(b.x + (r() - 0.5) * b.rx * 2), Math.round(b.y + (r() - 0.5) * b.ry * 2), r() * 6.28]);
   }
   back.addChild(glints);
 
@@ -283,10 +613,6 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
     }
   }
 
-  // eau de la fontaine qui ondule (petit cercle d'ecume)
-  const ripple = new Graphics();
-  back.addChild(ripple);
-
   const portals = zone.portals.map(portalVisual);
   back.addChild(...portals.map((p) => p.glow));
   front.addChild(...portals.map((p) => p.label));
@@ -299,26 +625,35 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
     motes.push(m);
   }
 
+  let lastFrame = -1;
   return {
     back,
     front,
     depth,
     destroy: () => {
       groundTex.destroy(true);
+      for (const frames of ringCache.values()) frames.forEach((t) => t.destroy(true));
+      foamSprites.forEach((f) => f.frames.forEach((t) => !t.destroyed && t.destroy(true)));
     },
     update: (view: View, time: number) => {
       placeLayer(back, view);
       placeLayer(front, view);
 
-      glints.clear();
-      for (const [x, y, ph] of glintSpots) {
-        const a = Math.sin(time * 1.6 + ph);
-        if (a > 0.55) glints.rect(Math.round(x + Math.sin(time * 0.5 + ph) * 6), y, 4, 1).fill({ color: 0xffffff, alpha: (a - 0.55) * 1.6 });
+      // l'eau glisse lentement (pixels entiers), le large dans l'autre sens
+      shallow.tilePosition.set(Math.round(time * 5) % 160, Math.round(Math.sin(time * 0.6) * 6));
+      deep.tilePosition.set(-Math.round(time * 3) % 160, Math.round(time * 2) % 160);
+
+      const frame = Math.floor(time * 4);
+      if (frame !== lastFrame) {
+        lastFrame = frame;
+        for (const f of foamSprites) f.s.texture = f.frames[(frame + Math.round(f.ph)) % FOAM_FRAMES];
       }
 
-      ripple.clear();
-      const r = 10 + ((time * 10) % 14);
-      ripple.ellipse(FOUNTAIN.x, FOUNTAIN.y + 8, r * 1.6, r * 0.6).stroke({ width: 1, color: 0xffffff, alpha: Math.max(0, 0.6 - (r - 10) / 24) });
+      glints.clear();
+      for (const [x, y, ph] of glintSpots) {
+        const a = Math.sin(time * 1.8 + ph);
+        if (a > 0.6) glints.rect(x + (Math.floor(time * 2 + ph) % 3), y, 2, 1).fill({ color: 0xffffff, alpha: 0.9 });
+      }
 
       portals.forEach((p, i) => {
         p.glow.alpha = 0.7 + Math.sin(time * 2.6 + i) * 0.3;
