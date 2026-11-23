@@ -565,6 +565,39 @@ function details(base: AgoraProp[]): AgoraProp[] {
 
 export const AGORA_PROPS: AgoraProp[] = [...BASE_PROPS, ...details(BASE_PROPS)];
 
+// ---------------------------------------------------------------------------
+// Villageois de decor (client seulement, aucune interaction) : promeneurs sur des chemins libres, ou immobiles
+// ---------------------------------------------------------------------------
+export type VillagerDir = 'bas' | 'haut' | 'gauche' | 'droite';
+export interface AgoraVillager {
+  color: 'blanc' | 'bleu' | 'brun' | 'gris' | 'ocre' | 'olive' | 'rouge' | 'safran';
+  path?: Pt[]; // chemin parcouru (aller-retour, ou boucle si loop)
+  loop?: boolean;
+  speed?: number;
+  at?: Pt; // immobile
+  face?: VillagerDir; // ce qu'il regarde
+}
+const ring = (cx: number, cy: number, rx: number, ry: number, n: number): Pt[] =>
+  Array.from({ length: n }, (_, i): Pt => [Math.round(cx + Math.cos((i / n) * Math.PI * 2) * rx), Math.round(cy + Math.sin((i / n) * Math.PI * 2) * ry)]);
+export const AGORA_VILLAGERS: AgoraVillager[] = [
+  { color: 'bleu', path: [[220, 784], [480, 762], [700, 770]], speed: 32 },
+  { color: 'rouge', path: ring(PLAZA.x, PLAZA.y + 10, 128, 118, 14), loop: true, speed: 26 },
+  { color: 'ocre', path: [[1480, 800], [1760, 782], [2080, 778]], speed: 30 },
+  { color: 'blanc', path: [[1196, 1100], [1190, 1230], [1204, 1320]], speed: 24 },
+  { color: 'olive', path: [[712, 744], [742, 640], [706, 520], [654, 432]], speed: 28 },
+  { color: 'safran', path: ring(MARKET.x, MARKET.y + 2, 92, 54, 12), loop: true, speed: 22 },
+  { color: 'gris', path: [[372, 960], [372, 1150]], speed: 20 },
+  { color: 'brun', path: [[660, 1454], [1100, 1456]], speed: 30 },
+  { color: 'rouge', path: [[1792, 772], [1822, 640], [1778, 500]], speed: 27 },
+  { color: 'bleu', path: [[1240, 1282], [1420, 1262], [1600, 1218]], speed: 29 },
+  { color: 'gris', at: [MARKET.x - 40, MARKET.y - 58], face: 'haut' },
+  { color: 'blanc', at: [556, 542], face: 'droite' },
+  { color: 'ocre', at: [1160, 384], face: 'haut' },
+  { color: 'olive', at: [904, 1176], face: 'gauche' },
+  { color: 'safran', at: [1010, 1470], face: 'bas' },
+  { color: 'brun', at: [520, 1152], face: 'haut' }
+];
+
 // emplacements des PNJ (hors collisions, verifies par le test de parcours)
 export const AGORA_NPC = {
   lycos: { x: ALTAR.x - 96, y: ALTAR.y + 12 },

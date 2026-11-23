@@ -15,7 +15,18 @@ export interface HeroFrames {
   mort: Texture[];
 }
 
+// ennemis en sprites (labyrinthe, vue de dessus) ; une seule ligne = vers le bas
+export interface EnemyFrames {
+  squelette: { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; mort: Texture[] };
+  minotaure: { marche: Record<HeroDir, Texture[]>; repos: Texture[]; frappe: Texture[]; mort: Texture[] };
+}
+// villageois de decor : 8 couleurs, marche 4 images par direction, repos = image 0
+export const VILLAGER_COLORS = ['blanc', 'bleu', 'brun', 'gris', 'ocre', 'olive', 'rouge', 'safran'] as const;
+export type VillagerColor = (typeof VILLAGER_COLORS)[number];
+
 const decor = new Map<string, Texture>();
+let enemyFrames: EnemyFrames | null = null;
+const villagers = new Map<VillagerColor, Record<HeroDir, Texture[]>>();
 const sols = new Map<string, Texture>();
 let heroFrames: HeroFrames | null = null;
 let loading: Promise<boolean> | null = null;
@@ -38,8 +49,11 @@ async function loadAll(): Promise<boolean> {
   const decorUrls = (Object.keys(DECOR_SIZES) as DecorName[]).map((n) => `${BASE}/decor/${n}.png`);
   const solUrls = SOL_NAMES.map((n) => `${BASE}/sols/${n}.png`);
   const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort'].map((n) => `${BASE}/heros/${n}.png`);
+  const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort'];
+  const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
+  const villagerUrls = VILLAGER_COLORS.map((c) => `${BASE}/pnj/pnj_villageois_${c}.png`);
   try {
-    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls]);
+    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls]);
     for (const tex of Object.values(loaded)) {
       tex.source.scaleMode = 'nearest';
     }
@@ -54,6 +68,22 @@ async function loadAll(): Promise<boolean> {
       attaque: byDir(atk, 64, 48, [0, 1, 2, 3]),
       mort: cut(mort, 64, 48, 0, [0, 1, 2, 3])
     };
+    const e = (n: string) => loaded[`${BASE}/ennemis/${n}.png`];
+    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+    enemyFrames = {
+      squelette: {
+        marche: byDir(e('squelette_top'), 48, 48, range(4)),
+        attaque: byDir(e('squelette_top_attaque'), 64, 56, range(4)),
+        mort: cut(e('squelette_top_mort'), 64, 48, 0, range(6))
+      },
+      minotaure: {
+        marche: byDir(e('minotaure_top_marche'), 112, 104, range(4)),
+        repos: cut(e('minotaure_top_repos'), 112, 104, 0, range(4)),
+        frappe: cut(e('minotaure_top_frappe'), 120, 112, 0, range(6)),
+        mort: cut(e('minotaure_top_mort'), 120, 104, 0, range(7))
+      }
+    };
+    for (const c of VILLAGER_COLORS) villagers.set(c, byDir(loaded[`${BASE}/pnj/pnj_villageois_${c}.png`], 48, 48, range(4)));
     return true;
   } catch (err) {
     console.warn('[mythos] sprites introuvables, on garde le rendu vectoriel', err);
@@ -71,6 +101,8 @@ export const mythosReady = () => heroFrames !== null;
 export const decorTexture = (name: DecorName) => decor.get(name) ?? Texture.EMPTY;
 export const solTexture = (name: SolName) => sols.get(name) ?? Texture.EMPTY;
 export const getHeroFrames = () => heroFrames;
+export const getEnemyFrames = () => enemyFrames;
+export const getVillagerFrames = (c: VillagerColor) => villagers.get(c) ?? null;
 
 // autel du brasero : version eteinte (flamme effacee, braises sombres) generee une fois depuis le sprite allume
 let brazierOff: Texture | null = null;

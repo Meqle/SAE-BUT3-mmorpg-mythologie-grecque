@@ -7,13 +7,15 @@ import type { ZoneDefinition, ZonePortal } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
 import { COLORS } from '../palette';
-import { decorTexture, solTexture } from '../../assets/mythos';
+import { decorTexture, getVillagerFrames, solTexture } from '../../assets/mythos';
 import { DECOR_SIZES } from '../../data/mythosSizes';
 import {
   AGORA_GROUND,
   AGORA_H,
   AGORA_PROPS,
   AGORA_STAMPS,
+  AGORA_VILLAGERS,
+  AgoraVillager,
   AGORA_W,
   GroundLayer,
   GroundShape,
@@ -532,6 +534,72 @@ function basinWater(): { x: number; y: number; rx: number; ry: number }[] {
   return out;
 }
 
+// villageois de decor : marche lente le long d'un chemin (aller-retour ou boucle) avec des pauses, ou immobile
+interface Walker {
+  v: AgoraVillager;
+  c: Container;
+  sprite: Sprite;
+  seg: number;
+  dirSign: 1 | -1;
+  pause: number;
+  face: 'bas' | 'haut' | 'gauche' | 'droite';
+  x: number;
+  y: number;
+  r: () => number;
+}
+
+function createVillagers(): Walker[] {
+  return AGORA_VILLAGERS.flatMap((v, i) => {
+    const frames = getVillagerFrames(v.color);
+    if (!frames) return [];
+    const c = new Container();
+    const shadow = new Graphics().ellipse(0, -1, 11, 4).fill({ color: 0x1a1423, alpha: 0.28 });
+    const sprite = new Sprite(frames.bas[0]);
+    sprite.anchor.set(0.5, 1);
+    c.addChild(shadow, sprite);
+    const start = v.at ?? v.path![0];
+    const r = seeded(500 + i);
+    const w: Walker = { v, c, sprite, seg: 0, dirSign: 1, pause: r() * 2, face: v.face ?? 'bas', x: start[0], y: start[1], r };
+    c.position.set(w.x, w.y);
+    c.zIndex = w.y;
+    return [w];
+  });
+}
+
+function stepVillager(w: Walker, dt: number, time: number): void {
+  const frames = getVillagerFrames(w.v.color)!;
+  const path = w.v.path;
+  let moving = false;
+  if (path && path.length > 1) {
+    if (w.pause > 0) w.pause -= dt;
+    else {
+      const n = path.length;
+      const nextIdx = w.v.loop ? (w.seg + 1) % n : w.seg + w.dirSign;
+      const [tx, ty] = path[nextIdx];
+      const dx = tx - w.x;
+      const dy = ty - w.y;
+      const d = Math.hypot(dx, dy);
+      const step = (w.v.speed ?? 28) * dt;
+      if (d <= step) {
+        w.x = tx;
+        w.y = ty;
+        w.seg = nextIdx;
+        if (!w.v.loop && (w.seg === 0 || w.seg === n - 1)) w.dirSign = w.seg === 0 ? 1 : -1;
+        // petite pause de temps en temps (regarder autour de soi)
+        if (w.r() < 0.45) w.pause = 0.6 + w.r() * 2.6;
+      } else {
+        w.x += (dx / d) * step;
+        w.y += (dy / d) * step;
+        moving = true;
+        w.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'droite' : 'gauche') : dy > 0 ? 'bas' : 'haut';
+      }
+    }
+  }
+  w.sprite.texture = frames[w.face][moving ? Math.floor(time * 8 + w.x * 0.01) % 4 : 0];
+  w.c.position.set(Math.round(w.x), Math.round(w.y));
+  w.c.zIndex = w.y;
+}
+
 export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   const back = new Container();
   const front = new Container();
@@ -622,6 +690,9 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
     }
   }
 
+  const walkers = createVillagers();
+  depth.push(...walkers.map((w) => w.c));
+
   const portals = zone.portals.map(portalVisual);
   back.addChild(...portals.map((p) => p.glow));
   front.addChild(...portals.map((p) => p.label));
@@ -635,6 +706,7 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   }
 
   let lastFrame = -1;
+  let lastTime = -1;
   return {
     back,
     front,
@@ -647,6 +719,10 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
     update: (view: View, time: number) => {
       placeLayer(back, view);
       placeLayer(front, view);
+
+      const dt = lastTime < 0 ? 0 : Math.min(0.1, time - lastTime);
+      lastTime = time;
+      for (const w of walkers) stepVillager(w, dt, time);
 
       // l'eau glisse lentement (pixels entiers), le large dans l'autre sens
       shallow.tilePosition.set(Math.round(time * 5) % 160, Math.round(Math.sin(time * 0.6) * 6));

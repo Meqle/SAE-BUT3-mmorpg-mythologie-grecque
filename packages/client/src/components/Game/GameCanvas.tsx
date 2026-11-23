@@ -11,7 +11,7 @@ import { stepZoneMovement, ZoneDefinition, ZoneId, zonePortalAt, ZONES } from '.
 import { sound } from '../../game/audio';
 import { createDust } from '../../game/effects';
 import { createCombatFxLayer, createInteractableSprite, InteractableSprite } from '../../game/entities/combat';
-import { createEnemyEntity, ENEMY_ARCHETYPES, EnemyEntity, redrawEnemyHp, updateEnemyVisual } from '../../game/entities/enemies';
+import { createEnemyEntity, ENEMY_ARCHETYPES, EnemyEntity, redrawEnemyHp, startEnemyDeath, updateEnemyDeath, updateEnemyVisual } from '../../game/entities/enemies';
 import { createNpcSprite, NpcSprite } from '../../game/entities/npcs';
 import { createKeyboard } from '../../game/input';
 import { connect } from '../../game/network';
@@ -362,7 +362,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         if (enemy.hp <= 0) {
           enemy.alive = false;
           enemy.respawnTimer = enemy.respawnSeconds;
-          enemy.container.visible = false;
+          if (!startEnemyDeath(enemy, performance.now() / 1000)) enemy.container.visible = false;
           const arch = ENEMY_ARCHETYPES[enemy.type];
           dust.burst(enemy.x, enemy.y);
 
@@ -942,6 +942,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           lastView = null;
         };
         (window as unknown as { __zone?: (id: ZoneId) => void }).__zone = (id) => loadZone(id);
+        (window as unknown as { __pos?: () => { x: number; y: number } }).__pos = () => ({ x: player.x, y: player.y });
       }
 
       const syncOthers = (mode: ViewMode, time: number) => {
@@ -1097,6 +1098,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         for (const enemy of enemies) {
           const arch = ENEMY_ARCHETYPES[enemy.type];
           if (!enemy.alive) {
+            updateEnemyDeath(enemy, time);
             enemy.respawnTimer -= dt;
             if (enemy.respawnTimer <= 0) {
               enemy.alive = true;
