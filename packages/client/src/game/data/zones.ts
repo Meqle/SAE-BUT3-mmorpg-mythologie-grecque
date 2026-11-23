@@ -1,6 +1,6 @@
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
-import { ALTAR, MARKET, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, FOUNTAIN, INFIRMERIE, PLAZA, propFootprint, TAVERNE } from './agoraLayout';
+import { ALTAR, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, PLAZA, propFootprint, TAVERNE } from './agoraLayout';
 
 export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur';
 
@@ -128,7 +128,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     height: AGORA_H,
     cameraMargin: 40,
     pixelArt: true,
-    defaultSpawn: { x: 960, y: 940 },
+    defaultSpawn: { ...AGORA_SPAWN },
     // collisions = emprise au sol des sprites (voir agoraLayout.ts) + eau du port et de la mer
     solids: [
       ...[...AGORA_PROPS, { k: 'autel_brasero' as const, ...ALTAR }].map(propFootprint).filter((s): s is NonNullable<typeof s> => s !== null),
@@ -195,16 +195,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         label: 'Entrer : Infirmerie'
       }
     ],
-    npcs: [
-      { npcId: 'lycos', x: ALTAR.x - 82, y: ALTAR.y + 8 },
-      { npcId: 'damon', x: 1640, y: 1096 },
-      { npcId: 'elena', x: MARKET.x, y: MARKET.y + 50 },
-      { npcId: 'cassandre', x: FOUNTAIN.x, y: FOUNTAIN.y + 70 },
-      { npcId: 'theron', x: 1760, y: 708 },
-      { npcId: 'iris', x: 1500, y: 350 },
-      { npcId: 'philon', x: 640, y: 352 },
-      { npcId: 'neree', x: 300, y: 860 }
-    ],
+    npcs: (Object.keys(AGORA_NPC) as (keyof typeof AGORA_NPC)[]).map((npcId) => ({ npcId, ...AGORA_NPC[npcId] })),
     interactables: [
       {
         id: 'brasero_agora',

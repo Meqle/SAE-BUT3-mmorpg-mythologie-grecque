@@ -19,6 +19,7 @@ import {
   isFlatProp,
   isWaterProp,
   QUAY_X,
+  QUAY_Y0,
   SEA_Y
 } from '../../data/agoraLayout';
 
@@ -141,9 +142,9 @@ function paintGround(): Texture {
 
   // margelle du quai (pierres de bord, cote mer)
   ctx.fillStyle = '#5b5047';
-  ctx.fillRect(QUAY_X - 4, 680, 8, SEA_Y - 680 - 40);
+  ctx.fillRect(QUAY_X - 4, QUAY_Y0 - 30, 8, SEA_Y - QUAY_Y0 - 50);
   ctx.fillStyle = '#c9bca6';
-  for (let y = 684; y < SEA_Y - 44; y += 18) ctx.fillRect(QUAY_X - 3, y, 6, 14);
+  for (let y = QUAY_Y0 - 26; y < SEA_Y - 84; y += 18) ctx.fillRect(QUAY_X - 3, y, 6, 14);
 
   const tex = Texture.from(canvas);
   tex.source.scaleMode = 'nearest';
@@ -203,7 +204,7 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   for (let i = 0; i < 70; i++) {
     const west = i % 3 === 0;
     const x = west ? -180 + ((i * 97) % (QUAY_X + 150)) : -150 + ((i * 263) % (AGORA_W + 300));
-    const y = west ? 720 + ((i * 131) % 700) : SEA_Y + 30 + ((i * 53) % 260);
+    const y = west ? QUAY_Y0 + 20 + ((i * 131) % (AGORA_H - QUAY_Y0)) : SEA_Y + 30 + ((i * 53) % 260);
     glintSpots.push([x, y, i * 1.7]);
   }
   back.addChild(glints);
