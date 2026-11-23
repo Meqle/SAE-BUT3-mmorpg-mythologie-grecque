@@ -1,6 +1,6 @@
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
-import { ALTAR, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, FOUNTAIN, INFIRMERIE, PLAZA, propFootprint, TAVERNE } from './agoraLayout';
+import { ALTAR, MARKET, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, FOUNTAIN, INFIRMERIE, PLAZA, propFootprint, TAVERNE } from './agoraLayout';
 
 export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur';
 
@@ -196,9 +196,9 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       }
     ],
     npcs: [
-      { npcId: 'lycos', x: ALTAR.x - 74, y: ALTAR.y + 6 },
+      { npcId: 'lycos', x: ALTAR.x - 82, y: ALTAR.y + 8 },
       { npcId: 'damon', x: 1640, y: 1096 },
-      { npcId: 'elena', x: 1430, y: 905 },
+      { npcId: 'elena', x: MARKET.x, y: MARKET.y + 50 },
       { npcId: 'cassandre', x: FOUNTAIN.x, y: FOUNTAIN.y + 70 },
       { npcId: 'theron', x: 1760, y: 708 },
       { npcId: 'iris', x: 1500, y: 350 },

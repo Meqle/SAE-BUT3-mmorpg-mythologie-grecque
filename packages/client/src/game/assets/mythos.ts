@@ -87,15 +87,16 @@ export function brazierTexture(lit: boolean): Texture {
   ctx.drawImage(on.source.resource as CanvasImageSource, 0, 0);
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
-  for (let y = 0; y < 42; y++) {
-    for (let x = 18; x < 60; x++) {
+  // zone de la flamme (sprite 51x64) : au-dessus de la vasque, entre les deux colonnettes
+  for (let y = 0; y < 27; y++) {
+    for (let x = 13; x < 39; x++) {
       const i = (y * w + x) * 4;
       const [r, g, b, a] = [d[i], d[i + 1], d[i + 2], d[i + 3]];
       if (a === 0) continue;
-      const flame = (r > 150 && g > 60 && b < 140 && r - b > 70) || (r > 215 && g > 190 && x >= 28 && x <= 50);
-      if (y < 29 && (y < 26 || flame)) {
+      const flame = (r > 150 && g > 60 && b < 140 && r - b > 70) || (r > 215 && g > 190 && x >= 17 && x <= 34);
+      if (y < 20 && (y < 18 || flame)) {
         d[i + 3] = 0;
-      } else if (y >= 29 && flame) {
+      } else if (y >= 20 && flame) {
         const hot = (x + y) % 3 === 0;
         d[i] = hot ? 140 : 70;
         d[i + 1] = hot ? 50 : 30;

@@ -346,7 +346,7 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
   const altar = def.kind === 'brasero' && def.altar && mythosReady() ? new Sprite(brazierTexture(false)) : null;
   if (altar) {
     altar.anchor.set(0.5, 1);
-    label.y = -104;
+    label.y = -72;
   } else if (def.kind === 'brasero') {
     base.circle(0, 0, 19).fill(shaded(BRONZE_LIT, BRONZE_SHADE)).stroke({ ...LINE, width: 1.8 });
     base.circle(0, 0, 12).fill({ color: 0x3b1f14 });
@@ -402,10 +402,10 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
         altar.texture = brazierTexture(done);
         const flicker = Math.sin(time * 9) * 0.5 + Math.sin(time * 23) * 0.5;
         if (done) {
-          glow.circle(0, -72, 26 + flicker * 3).fill({ color: 0xf97316, alpha: 0.16 });
-          glow.circle(0, -72, 12 + flicker * 2).fill({ color: 0xfef08a, alpha: 0.18 });
+          glow.circle(0, -48, 20 + flicker * 3).fill({ color: 0xf97316, alpha: 0.16 });
+          glow.circle(0, -48, 9 + flicker * 2).fill({ color: 0xfef08a, alpha: 0.18 });
         } else {
-          glow.circle(0, -64, 7 + flicker).fill({ color: 0xb45309, alpha: 0.25 });
+          glow.circle(0, -42, 5 + flicker).fill({ color: 0xb45309, alpha: 0.25 });
         }
       } else if (def.kind === 'brasero') {
         const flameR = done ? 11 + Math.sin(time * 9) * 2.5 : 5 + Math.sin(time * 4) * 1.2;
