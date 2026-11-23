@@ -1,5 +1,6 @@
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
+import { ALTAR, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, FOUNTAIN, INFIRMERIE, PLAZA, propFootprint, TAVERNE } from './agoraLayout';
 
 export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur';
 
@@ -62,6 +63,7 @@ export interface ZoneInteractable {
   radius: number;
   questId?: string;
   seal?: ChestSealRequirement;
+  altar?: boolean; // brasero dessine en autel pixel art (pose par le bas, trie avec les acteurs)
 }
 
 export type EnemyType =
@@ -94,6 +96,7 @@ export interface ZoneDefinition {
   viewMode: ViewMode;
   recommendedLevel: string;
   safeZone: boolean;
+  pixelArt?: boolean; // rendu en sprites pixel art (zoom entier, pixels nets)
   width: number;
   height: number;
   cameraMargin: number;
@@ -110,7 +113,6 @@ const olive = (cx: number, cy: number): ZoneSolid => ({ x: cx - 20, y: cy - 20, 
 const cypress = (cx: number, cy: number): ZoneSolid => ({ x: cx - 14, y: cy - 14, w: 28, h: 28, look: 'cypress' });
 const rock = (cx: number, cy: number, w = 52, h = 40): ZoneSolid => ({ x: cx - w / 2, y: cy - h / 2, w, h, look: 'rock' });
 const ruin = (x: number, y: number, w: number, h: number): ZoneSolid => ({ x, y, w, h, look: 'ruin' });
-const house = (x: number, y: number, w: number, h: number, variant = 0): ZoneSolid => ({ x, y, w, h, look: 'house', variant });
 const stall = (x: number, y: number, w: number, h: number, variant = 0): ZoneSolid => ({ x, y, w, h, look: 'stall', variant });
 
 export const ZONES: Record<ZoneId, ZoneDefinition> = {
@@ -122,70 +124,23 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     viewMode: 'top-down',
     recommendedLevel: 'Zone sûre',
     safeZone: true,
-    width: 2160,
-    height: 1440,
+    width: AGORA_W,
+    height: AGORA_H,
     cameraMargin: 40,
-    defaultSpawn: { x: 1080, y: 920 },
+    pixelArt: true,
+    defaultSpawn: { x: 960, y: 940 },
+    // collisions = emprise au sol des sprites (voir agoraLayout.ts) + eau du port et de la mer
     solids: [
-      // 8 colonnes autour de la place centrale (centre 1080, 660)
-      pillar(1265, 737), pillar(1157, 845), pillar(1003, 845), pillar(895, 737),
-      pillar(895, 583), pillar(1003, 475), pillar(1157, 475), pillar(1265, 583),
-
-      // Murets de la porte Ouest (Quais d'Egee) et Est (Rempart royal)
-      { x: 0, y: 604, w: 80, h: 28, look: 'wall' },
-      { x: 0, y: 748, w: 80, h: 28, look: 'wall' },
-      { x: 2080, y: 604, w: 80, h: 28, look: 'wall' },
-      { x: 2080, y: 748, w: 80, h: 28, look: 'wall' },
-
-      // Quartier des survivants (Nord-Ouest : maisons grecques a toits de tuiles)
-      house(340, 210, 190, 120, 0),
-      house(590, 190, 175, 115, 1),
-      house(360, 410, 165, 110, 2),
-      cypress(300, 270), cypress(560, 355), cypress(790, 250), olive(690, 430),
-
-      // Bastion & terrasse Nord-Est (maisons + tour de guet)
-      house(1400, 195, 185, 115, 1),
-      house(1650, 210, 190, 120, 0),
-      pillar(1430, 455), pillar(1590, 455),
-      olive(1890, 260), cypress(1350, 310), cypress(1860, 430),
-
-      // Quartier du Marche & Forge (Sud-Est)
-      { x: 1515, y: 885, w: 62, h: 36, look: 'anvil' },
-      stall(1365, 1045, 96, 44, 0),
-      stall(1510, 1045, 96, 44, 1),
-      stall(1660, 995, 92, 44, 2),
-      house(1670, 1140, 195, 120, 2),
-      olive(1900, 1090), olive(1320, 1220), cypress(1920, 880),
-
-      // Jardin de soins de Cassandre (Sud-Ouest)
-      { x: 470, y: 950, w: 68, h: 40, look: 'tent' },
-      { x: 605, y: 955, w: 58, h: 58, look: 'fountain' },
-      house(450, 1140, 180, 115, 0),
-      olive(390, 960), olive(735, 1110), olive(840, 1250), cypress(720, 930),
-
-      // Bosquets decoratifs autour de l'avenue sud
-      olive(930, 1150), olive(1230, 1150),
-      cypress(960, 290), cypress(1200, 290),
-
-      // Interdiction de marcher sur l'eau du port Sud-Ouest
-      { x: 0, y: 778, w: 248, h: 662, look: 'water' },
-
-      // Enrichissement des coins de la cite (maisons, bosquets, colonnes)
-      house(95, 110, 175, 110, 2),
-      olive(120, 290), cypress(220, 460), cypress(95, 480),
-      house(1895, 105, 175, 110, 1),
-      cypress(1985, 295), olive(1990, 445),
-      house(1910, 1225, 175, 110, 0),
-      cypress(1995, 1005), olive(1480, 1295),
-      cypress(330, 1295), olive(670, 1295)
+      ...[...AGORA_PROPS, { k: 'autel_brasero' as const, ...ALTAR }].map(propFootprint).filter((s): s is NonNullable<typeof s> => s !== null),
+      ...AGORA_WATER.map((r) => ({ ...r, look: 'water' as const }))
     ],
     portals: [
       {
         id: 'agora_to_plaines',
-        x: 2080,
-        y: 632,
+        x: AGORA_W - 80,
+        y: AVENUE_EO.y0,
         w: 80,
-        h: 116,
+        h: AVENUE_EO.y1 - AVENUE_EO.y0,
         toZone: 'plaines',
         spawnX: 115,
         spawnY: 560,
@@ -196,9 +151,9 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       {
         id: 'agora_to_rivage',
         x: 0,
-        y: 632,
+        y: AVENUE_EO.y0,
         w: 80,
-        h: 116,
+        h: AVENUE_EO.y1 - AVENUE_EO.y0,
         toZone: 'rivage',
         spawnX: 170,
         spawnY: 456,
@@ -208,8 +163,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       },
       {
         id: 'agora_to_taverne',
-        x: 412,
-        y: 332,
+        x: doorX(TAVERNE) - 23,
+        y: TAVERNE.y - 6,
         w: 46,
         h: 26,
         toZone: 'taverne_interieur',
@@ -219,8 +174,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       },
       {
         id: 'agora_to_forge',
-        x: 1744,
-        y: 1262,
+        x: doorX(FORGE) - 23,
+        y: FORGE.y - 6,
         w: 46,
         h: 26,
         toZone: 'forge_interieur',
@@ -230,8 +185,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       },
       {
         id: 'agora_to_apothicairerie',
-        x: 517,
-        y: 1257,
+        x: doorX(INFIRMERIE) - 23,
+        y: INFIRMERIE.y - 6,
         w: 46,
         h: 26,
         toZone: 'apothicairerie_interieur',
@@ -241,14 +196,14 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       }
     ],
     npcs: [
-      { npcId: 'lycos', x: 1080, y: 585 },
-      { npcId: 'damon', x: 1546, y: 845 },
-      { npcId: 'elena', x: 1412, y: 1005 },
-      { npcId: 'cassandre', x: 545, y: 912 },
-      { npcId: 'theron', x: 1995, y: 590 },
-      { npcId: 'iris', x: 1510, y: 395 },
-      { npcId: 'philon', x: 645, y: 365 },
-      { npcId: 'neree', x: 240, y: 715 }
+      { npcId: 'lycos', x: ALTAR.x - 74, y: ALTAR.y + 6 },
+      { npcId: 'damon', x: 1640, y: 1096 },
+      { npcId: 'elena', x: 1430, y: 905 },
+      { npcId: 'cassandre', x: FOUNTAIN.x, y: FOUNTAIN.y + 70 },
+      { npcId: 'theron', x: 1760, y: 708 },
+      { npcId: 'iris', x: 1500, y: 350 },
+      { npcId: 'philon', x: 640, y: 352 },
+      { npcId: 'neree', x: 300, y: 860 }
     ],
     interactables: [
       {
@@ -256,15 +211,15 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         targetId: 'brasero_promethee',
         label: 'Brasero de Prométhée',
         kind: 'brasero',
-        x: 1080,
-        y: 660,
-        radius: 50,
+        x: ALTAR.x,
+        y: ALTAR.y,
+        radius: 56,
+        altar: true,
         questId: 'mq_1_etincelle'
       }
     ],
     spawns: []
   },
-
   plaines: {
     id: 'plaines',
     name: 'Plaines Foudroyées',
@@ -307,8 +262,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 72,
         h: 100,
         toZone: 'agora',
-        spawnX: 2015,
-        spawnY: 690,
+        spawnX: AGORA_W - 130,
+        spawnY: PLAZA.y,
         label: "Cité de l'Agora"
       },
       {
@@ -504,8 +459,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 56,
         h: 88,
         toZone: 'agora',
-        spawnX: 145,
-        spawnY: 690,
+        spawnX: 120,
+        spawnY: PLAZA.y,
         label: "Cité de l'Agora"
       },
       {
@@ -772,8 +727,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 104,
         h: 48,
         toZone: 'agora',
-        spawnX: 435,
-        spawnY: 382,
+        spawnX: doorX(TAVERNE),
+        spawnY: TAVERNE.y + 42,
         label: "Sortir : Cité de l'Agora"
       }
     ],
@@ -818,8 +773,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 104,
         h: 48,
         toZone: 'agora',
-        spawnX: 1767,
-        spawnY: 1315,
+        spawnX: doorX(FORGE),
+        spawnY: FORGE.y + 42,
         label: "Sortir : Cité de l'Agora"
       }
     ],
@@ -863,8 +818,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 104,
         h: 48,
         toZone: 'agora',
-        spawnX: 540,
-        spawnY: 1308,
+        spawnX: doorX(INFIRMERIE),
+        spawnY: INFIRMERIE.y + 42,
         label: "Sortir : Cité de l'Agora"
       }
     ],

@@ -1,0 +1,81 @@
+// heros vu du dessus en pixel art (feuille hero_top.png) : repos / marche / attaque, 4 directions
+// le sprite est pose par les pieds ; la teinte du dieu est un anneau au sol (le sprite garde ses couleurs)
+import { Container, Graphics, Sprite } from 'pixi.js';
+import { getHeroFrames, HeroDir, HeroFrames } from '../assets/mythos';
+import { COLORS } from '../scenes/palette';
+
+// decalage des pieds sous le centre de la boite de collision (32 px) : le bas de la boite tombe juste sous les pieds
+export const HERO_FEET_OFFSET = 12;
+
+const REPOS_FPS = 2;
+const MARCHE_FPS = 8;
+const ATTAQUE_FPS = 12;
+
+function dirFromVector(dx: number, dy: number): HeroDir {
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'droite' : 'gauche';
+  return dy > 0 ? 'bas' : 'haut';
+}
+
+export function createAbovePixelHero(color: number, isLocal: boolean) {
+  const frames = getHeroFrames() as HeroFrames;
+  const view = new Container();
+
+  const ground = new Graphics();
+  ground.ellipse(0, HERO_FEET_OFFSET - 1, 13, 5).fill({ color: COLORS.shadow, alpha: 0.3 });
+  ground.ellipse(0, HERO_FEET_OFFSET - 1, 16, 6.5).stroke({ width: isLocal ? 1.6 : 1, color, alpha: isLocal ? 0.9 : 0.6 });
+
+  const sprite = new Sprite(frames.repos.bas[0]);
+  sprite.anchor.set(0.5, 1);
+  sprite.y = HERO_FEET_OFFSET;
+  view.addChild(ground, sprite);
+
+  let dir: HeroDir = 'bas';
+  let aim = Math.PI / 2;
+  let lastX = NaN;
+  let lastY = NaN;
+  let attackStart = -1;
+  let attackPending = false;
+  let lastTime = 0;
+
+  return {
+    view,
+    face: (_d: number) => {
+      // la direction vient du deplacement (voir animate)
+    },
+    setAngle: (a: number) => {
+      aim = a;
+    },
+    attack: () => {
+      attackPending = true;
+    },
+    animate: (moving: boolean, time: number, _attackPulse = 0) => {
+      lastTime = time;
+      const parent = view.parent?.parent;
+      if (parent) {
+        const dx = parent.x - lastX;
+        const dy = parent.y - lastY;
+        if (Math.hypot(dx, dy) > 0.3) dir = dirFromVector(dx, dy);
+        lastX = parent.x;
+        lastY = parent.y;
+      }
+      if (attackPending) {
+        attackPending = false;
+        attackStart = lastTime;
+        dir = dirFromVector(Math.cos(aim), Math.sin(aim));
+      }
+
+      if (attackStart >= 0) {
+        const f = Math.floor((time - attackStart) * ATTAQUE_FPS);
+        if (f < frames.attaque[dir].length) {
+          sprite.texture = frames.attaque[dir][f];
+          return;
+        }
+        attackStart = -1;
+      }
+      const list = moving ? frames.marche[dir] : frames.repos[dir];
+      const fps = moving ? MARCHE_FPS : REPOS_FPS;
+      sprite.texture = list[Math.floor(time * fps) % list.length];
+      ground.alpha = isLocal ? 0.8 + Math.sin(time * 3) * 0.2 : 1;
+    }
+  };
+}

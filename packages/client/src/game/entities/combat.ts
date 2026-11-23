@@ -1,4 +1,5 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { brazierTexture, mythosReady } from '../assets/mythos';
 import type { ZoneInteractable } from '../data/zones';
 import { COLORS } from '../scenes/palette';
 import { BRONZE, BRONZE_LIT, BRONZE_SHADE, LINE, WOOD, shaded } from '../hero/look';
@@ -341,7 +342,12 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
   label.anchor.set(0.5, 1);
   label.y = -24;
 
-  if (def.kind === 'brasero') {
+  // brasero en pixel art (zones pixelArt) : autel de pierre, pose par le bas, eteint puis allume
+  const altar = def.kind === 'brasero' && def.altar && mythosReady() ? new Sprite(brazierTexture(false)) : null;
+  if (altar) {
+    altar.anchor.set(0.5, 1);
+    label.y = -104;
+  } else if (def.kind === 'brasero') {
     base.circle(0, 0, 19).fill(shaded(BRONZE_LIT, BRONZE_SHADE)).stroke({ ...LINE, width: 1.8 });
     base.circle(0, 0, 12).fill({ color: 0x3b1f14 });
     label.y = -26;
@@ -371,6 +377,7 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
   }
 
   container.addChild(ring, base, glow, label);
+  if (altar) container.addChildAt(altar, 1);
 
   return {
     def,
@@ -391,7 +398,16 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
       glow.clear();
       ring.clear();
 
-      if (def.kind === 'brasero') {
+      if (altar) {
+        altar.texture = brazierTexture(done);
+        const flicker = Math.sin(time * 9) * 0.5 + Math.sin(time * 23) * 0.5;
+        if (done) {
+          glow.circle(0, -72, 26 + flicker * 3).fill({ color: 0xf97316, alpha: 0.16 });
+          glow.circle(0, -72, 12 + flicker * 2).fill({ color: 0xfef08a, alpha: 0.18 });
+        } else {
+          glow.circle(0, -64, 7 + flicker).fill({ color: 0xb45309, alpha: 0.25 });
+        }
+      } else if (def.kind === 'brasero') {
         const flameR = done ? 11 + Math.sin(time * 9) * 2.5 : 5 + Math.sin(time * 4) * 1.2;
         glow.circle(0, 0, flameR * 1.9).fill({ color: 0xf97316, alpha: done ? 0.34 : 0.14 });
         glow.circle(0, 0, flameR).fill({ color: done ? 0xf97316 : 0xb45309, alpha: 0.9 });

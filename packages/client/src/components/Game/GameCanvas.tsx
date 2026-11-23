@@ -17,6 +17,9 @@ import { createKeyboard } from '../../game/input';
 import { connect } from '../../game/network';
 import { createHero, hexColor, HeroSprite, stackLabels } from '../../game/players';
 import { createZoneScene, Scene } from '../../game/scenes';
+import { loadMythos } from '../../game/assets/mythos';
+import { ALTAR, FOUNTAIN } from '../../game/data/agoraLayout';
+import { HERO_FEET_OFFSET } from '../../game/hero/abovePixel';
 import { COLORS, css } from '../../game/scenes/palette';
 import { GameSettings, loadSettings, saveSettings } from '../../game/settings';
 import {
@@ -201,10 +204,13 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         resizeTo: window,
         backgroundColor: COLORS.sea,
         antialias: true,
+        roundPixels: true,
         preference: 'webgl',
         autoDensity: true,
         resolution: window.devicePixelRatio || 1
       });
+      // sprites pixel art (decor de l'Agora, heros) : charges avant de creer la scene et les heros
+      await loadMythos();
       if (cleanedUp || !containerRef.current) {
         app.destroy(true, { children: true });
         return;
@@ -213,13 +219,17 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       containerRef.current.appendChild(app.canvas);
 
       const actors = new Container();
-      const interactLayer = new Container();
-      const npcLayer = new Container();
-      const enemyLayer = new Container();
-      const playerLayer = new Container();
+      // PNJ, ennemis, joueurs et decor "debout" de la scene partagent une couche triee par y (pied) :
+      // on passe derriere une maison quand on est au-dessus de sa base, devant quand on est en dessous
+      const depthLayer = new Container();
+      depthLayer.sortableChildren = true;
+      const interactLayer = depthLayer;
+      const npcLayer = depthLayer;
+      const enemyLayer = depthLayer;
+      const playerLayer = depthLayer;
       const dust = createDust();
       const fx = createCombatFxLayer();
-      actors.addChild(interactLayer, npcLayer, enemyLayer, playerLayer, dust.graphics, fx.container);
+      actors.addChild(depthLayer, dust.graphics, fx.container);
 
       const hero = createHero(stateRef.current.heroName, hexColor(godLore.color), true, stateRef.current.heroClass);
       playerLayer.addChild(hero.container);
@@ -279,16 +289,19 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           app?.stage.removeChildren();
           scene.back.destroy({ children: true });
           scene.front.destroy({ children: true });
+          scene.depth?.forEach((c) => c.destroy({ children: true }));
+          scene.destroy?.();
         }
 
-        npcLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-        interactLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-        enemyLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+        npcs.forEach((n) => n.container.destroy({ children: true }));
+        interactables.forEach((i) => i.container.destroy({ children: true }));
+        enemies.forEach((e) => e.container.destroy({ children: true }));
         dust.clear();
         fx.clear();
 
         scene = createZoneScene(zone);
         app?.stage.addChild(scene.back, actors, scene.front);
+        if (scene.depth?.length) depthLayer.addChild(...scene.depth);
 
         npcs = zone.npcs.map((n) => {
           const sprite = createNpcSprite(n.npcId, n.x, n.y);
@@ -299,6 +312,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
         interactables = zone.interactables.map((inter) => {
           const sprite = createInteractableSprite(inter);
+          sprite.container.zIndex = inter.y;
           interactLayer.addChild(sprite.container);
           return sprite;
         });
@@ -920,6 +934,15 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       app.canvas.addEventListener('contextmenu', onContextMenu);
 
       loadZone(stateRef.current.zoneId);
+      // outil de dev (captures automatiques) : teleporter le joueur
+      if (import.meta.env.DEV) {
+        (window as unknown as { __teleport?: (x: number, y: number) => void }).__teleport = (x, y) => {
+          player.x = x;
+          player.y = y;
+          lastView = null;
+        };
+        (window as unknown as { __zone?: (id: ZoneId) => void }).__zone = (id) => loadZone(id);
+      }
 
       const syncOthers = (mode: ViewMode, time: number) => {
         const myId = connection.getPlayerId();
@@ -1500,6 +1523,11 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         hero.animate(moving, airborne, time);
         hero.container.position.set(player.x, player.y);
         syncOthers(mode, time);
+        // tri en profondeur : zIndex = y du pied
+        hero.container.zIndex = player.y + HERO_FEET_OFFSET;
+        for (const other of others.values()) other.container.zIndex = other.container.y + HERO_FEET_OFFSET;
+        for (const npc of npcs) npc.container.zIndex = npc.container.y + HERO_FEET_OFFSET;
+        for (const enemy of enemies) enemy.container.zIndex = enemy.container.y + HERO_FEET_OFFSET;
         if (moving && !airborne) dust.trail(player.x, mode === 'top-down' ? player.y + 8 : player.y + 16);
         const pickedLoot = fx.collectNearbyLoot(player.x, player.y, 44);
         if (pickedLoot.length > 0) {
@@ -1526,15 +1554,16 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           { width: zone.width, height: zone.height, solids: [], portals: [] },
           window.innerWidth,
           window.innerHeight,
-          zone.cameraMargin
+          zone.cameraMargin,
+          zone.pixelArt
         );
         lastView = lastView
           ? { ...target, x: lastView.x + (target.x - lastView.x) * 0.12, y: lastView.y + (target.y - lastView.y) * 0.12 }
           : target;
         // Regen douce pres de la fontaine de Cassandre ou du brasero dans la cite
         if (zone.id === 'agora' && stateRef.current.hp < stats.maxHp) {
-          const nearFountain = Math.hypot(player.x - 634, player.y - 984) < 110;
-          const nearBrazier = Math.hypot(player.x - 1080, player.y - 660) < 105;
+          const nearFountain = Math.hypot(player.x - FOUNTAIN.x, player.y - FOUNTAIN.y) < 110;
+          const nearBrazier = Math.hypot(player.x - ALTAR.x, player.y - ALTAR.y) < 105;
           if (nearFountain || nearBrazier) {
             regenTimer += dt;
             if (regenTimer >= 1) {
@@ -1544,6 +1573,12 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
               syncUi(false);
             }
           }
+        }
+        // outil de dev : vue d'ensemble de toute la zone (captures)
+        const overview = import.meta.env.DEV && (window as unknown as { __overview?: boolean }).__overview;
+        if (overview) {
+          const z = Math.min(window.innerWidth / (zone.width + 80), window.innerHeight / (zone.height + 80));
+          lastView = { x: -40, y: -40, zoom: z, width: window.innerWidth / z, height: window.innerHeight / z };
         }
         const shakenView: View = cameraShake > 0.2
           ? { ...lastView, x: lastView.x + (Math.random() - 0.5) * cameraShake, y: lastView.y + (Math.random() - 0.5) * cameraShake }
