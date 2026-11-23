@@ -265,8 +265,8 @@
    26
   ],
   "lanterne_pied": [
-   28,
-   92
+   50,
+   76
   ],
   "lanterne_murale": [
    14,
@@ -564,6 +564,102 @@
    55,
    46
   ],
+  "mur_droit": [
+   157,
+   83
+  ],
+  "mur_coin_sortant": [
+   147,
+   113
+  ],
+  "mur_coin_rentrant": [
+   145,
+   102
+  ],
+  "mur_fin_pente": [
+   145,
+   83
+  ],
+  "escalier_large": [
+   157,
+   138
+  ],
+  "escalier_etroit": [
+   84,
+   138
+  ],
+  "escalier_mur": [
+   146,
+   136
+  ],
+  "rampe": [
+   154,
+   120
+  ],
+  "falaise_droite": [
+   157,
+   157
+  ],
+  "falaise_coin": [
+   151,
+   157
+  ],
+  "falaise_basse": [
+   153,
+   141
+  ],
+  "rochers_mer": [
+   152,
+   120
+  ],
+  "quai_droit": [
+   155,
+   91
+  ],
+  "quai_coin": [
+   147,
+   109
+  ],
+  "rempart": [
+   149,
+   110
+  ],
+  "tour_rempart": [
+   103,
+   139
+  ],
+  "forge": [
+   155,
+   181
+  ],
+  "taverne": [
+   155,
+   165
+  ],
+  "apothicaire": [
+   155,
+   165
+  ],
+  "maison_angle": [
+   166,
+   167
+  ],
+  "entrepot": [
+   155,
+   151
+  ],
+  "grue": [
+   138,
+   161
+  ],
+  "sanctuaire": [
+   132,
+   157
+  ],
+  "fontaine_murale": [
+   140,
+   139
+  ],
   "maison_cote_1": [
    138,
    141
@@ -599,6 +695,290 @@
   "appentis": [
    103,
    90
+  ],
+  "sol_herbe_1": [
+   32,
+   30
+  ],
+  "sol_herbe_2": [
+   43,
+   32
+  ],
+  "sol_fleur_1": [
+   36,
+   30
+  ],
+  "sol_fleur_2": [
+   31,
+   26
+  ],
+  "sol_fleur_3": [
+   32,
+   30
+  ],
+  "sol_herbe_3": [
+   38,
+   28
+  ],
+  "sol_herbe_4": [
+   24,
+   23
+  ],
+  "sol_mousse_1": [
+   69,
+   59
+  ],
+  "sol_mousse_2": [
+   31,
+   71
+  ],
+  "sol_paves_casses_1": [
+   56,
+   45
+  ],
+  "sol_herbe_5": [
+   30,
+   25
+  ],
+  "sol_herbe_6": [
+   34,
+   30
+  ],
+  "sol_fleur_4": [
+   36,
+   33
+  ],
+  "sol_fleur_5": [
+   29,
+   27
+  ],
+  "sol_fleur_6": [
+   26,
+   22
+  ],
+  "sol_mousse_3": [
+   40,
+   25
+  ],
+  "sol_paves_casses_2": [
+   48,
+   89
+  ],
+  "sol_paves_casses_3": [
+   18,
+   22
+  ],
+  "sol_paves_casses_4": [
+   30,
+   26
+  ],
+  "sol_herbe_7": [
+   51,
+   27
+  ],
+  "sol_herbe_8": [
+   34,
+   26
+  ],
+  "sol_fleur_7": [
+   31,
+   27
+  ],
+  "sol_fleur_8": [
+   31,
+   31
+  ],
+  "sol_fleur_9": [
+   27,
+   27
+  ],
+  "sol_mousse_4": [
+   53,
+   47
+  ],
+  "sol_mousse_5": [
+   42,
+   34
+  ],
+  "sol_paves_casses_5": [
+   49,
+   27
+  ],
+  "sol_paves_casses_6": [
+   20,
+   25
+  ],
+  "sol_flaque_1": [
+   49,
+   45
+  ],
+  "sol_flaque_2": [
+   21,
+   20
+  ],
+  "sol_flaque_3": [
+   12,
+   8
+  ],
+  "sol_flaque_4": [
+   30,
+   17
+  ],
+  "sol_feuilles_1": [
+   36,
+   29
+  ],
+  "sol_feuilles_2": [
+   21,
+   15
+  ],
+  "sol_feuilles_3": [
+   26,
+   22
+  ],
+  "sol_feuilles_4": [
+   23,
+   33
+  ],
+  "sol_lierre_1": [
+   19,
+   57
+  ],
+  "sol_ombre_1": [
+   43,
+   41
+  ],
+  "sol_ombre_2": [
+   50,
+   50
+  ],
+  "sol_flaque_5": [
+   8,
+   7
+  ],
+  "sol_flaque_6": [
+   12,
+   9
+  ],
+  "sol_flaque_7": [
+   16,
+   9
+  ],
+  "sol_flaque_8": [
+   26,
+   25
+  ],
+  "sol_feuilles_5": [
+   33,
+   29
+  ],
+  "sol_feuilles_6": [
+   20,
+   26
+  ],
+  "sol_feuilles_7": [
+   18,
+   13
+  ],
+  "sol_lierre_2": [
+   21,
+   103
+  ],
+  "sol_lierre_3": [
+   22,
+   103
+  ],
+  "sol_lierre_4": [
+   28,
+   104
+  ],
+  "sol_flaque_9": [
+   17,
+   12
+  ],
+  "sol_flaque_10": [
+   45,
+   34
+  ],
+  "sol_feuilles_8": [
+   16,
+   15
+  ],
+  "sol_feuilles_9": [
+   45,
+   27
+  ],
+  "sol_feuilles_10": [
+   23,
+   17
+  ],
+  "sol_ombre_3": [
+   20,
+   19
+  ],
+  "sol_ombre_4": [
+   33,
+   33
+  ],
+  "sol_flaque_11": [
+   35,
+   30
+  ],
+  "sol_flaque_12": [
+   24,
+   12
+  ],
+  "sol_flaque_13": [
+   33,
+   27
+  ],
+  "sol_feuilles_11": [
+   46,
+   30
+  ],
+  "sol_feuilles_12": [
+   27,
+   17
+  ],
+  "sol_feuilles_13": [
+   14,
+   10
+  ],
+  "sol_feuilles_14": [
+   21,
+   15
+  ],
+  "sol_feuilles_15": [
+   21,
+   18
+  ],
+  "sol_lierre_5": [
+   17,
+   37
+  ],
+  "sol_lierre_6": [
+   10,
+   10
+  ],
+  "sol_ombre_5": [
+   65,
+   60
+  ],
+  "sol_ombre_6": [
+   40,
+   20
+  ],
+  "mur_droit_troncon": [
+   101,
+   83
+  ],
+  "quai_droit_troncon": [
+   101,
+   91
+  ],
+  "rempart_troncon": [
+   97,
+   110
   ]
  },
  "sols": {
@@ -752,5 +1132,111 @@
    "fps": 6
   }
  },
- "echelle": "heros 46 px casque compris ~ 23 px/m ; objets deja a l echelle (1 px sprite = 1 px monde)"
+ "echelle": "heros 46 px casque compris ~ 23 px/m ; objets deja a l echelle (1 px sprite = 1 px monde)",
+ "pnj": {
+  "_doc": "lignes bas,haut,gauche,droite ; 4 images de marche (8 img/s) ; repos = image 0 ; case 48x48, pieds bas-centre",
+  "fichiers": [
+   "pnj_villageois_blanc.png",
+   "pnj_villageois_bleu.png",
+   "pnj_villageois_brun.png",
+   "pnj_villageois_gris.png",
+   "pnj_villageois_ocre.png",
+   "pnj_villageois_olive.png",
+   "pnj_villageois_rouge.png",
+   "pnj_villageois_safran.png"
+  ],
+  "case": [
+   48,
+   48
+  ]
+ },
+ "ennemis": {
+  "squelette_top": {
+   "case": [
+    48,
+    48
+   ],
+   "lignes": [
+    "bas",
+    "haut",
+    "gauche",
+    "droite"
+   ],
+   "images": 4,
+   "fps": 8
+  },
+  "squelette_top_attaque": {
+   "case": [
+    64,
+    56
+   ],
+   "lignes": [
+    "bas",
+    "haut",
+    "gauche",
+    "droite"
+   ],
+   "images": 4,
+   "fps": 12
+  },
+  "squelette_top_mort": {
+   "case": [
+    64,
+    48
+   ],
+   "lignes": [
+    "bas"
+   ],
+   "images": 6,
+   "fps": 8
+  },
+  "minotaure_top_marche": {
+   "case": [
+    112,
+    104
+   ],
+   "lignes": [
+    "bas",
+    "haut",
+    "gauche",
+    "droite"
+   ],
+   "images": 4,
+   "fps": 6
+  },
+  "minotaure_top_repos": {
+   "case": [
+    112,
+    104
+   ],
+   "lignes": [
+    "bas"
+   ],
+   "images": 4,
+   "fps": 4
+  },
+  "minotaure_top_frappe": {
+   "case": [
+    120,
+    112
+   ],
+   "lignes": [
+    "bas"
+   ],
+   "images": 6,
+   "fps": 8
+  },
+  "minotaure_top_mort": {
+   "case": [
+    120,
+    104
+   ],
+   "lignes": [
+    "bas"
+   ],
+   "images": 7,
+   "fps": 7
+  },
+  "_doc": "pieds = bas-centre de chaque case ; mort : garder la derniere image ; minotaure frappe : impact image 4-5 ; touche = clignotement blanc en code"
+ }
 }

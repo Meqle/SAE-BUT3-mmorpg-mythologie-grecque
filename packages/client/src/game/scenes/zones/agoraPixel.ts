@@ -351,6 +351,15 @@ function paintGround(): Texture {
     if (isFlatProp(p.k) || isWaterProp(p.k)) continue;
     const [w] = DECOR_SIZES[p.k];
     const k = p.k as string;
+    if (k.startsWith('sol_')) continue;
+    if (/^(mur_|quai_|rempart|falaise)/.test(k)) {
+      // ombre portee au pied des murs de soutenement / remparts (bande sombre sur le niveau bas)
+      ctx.fillStyle = 'rgba(30, 20, 10, 0.30)';
+      ctx.fillRect(Math.round(p.x - w / 2), p.y - 2, w, 8);
+      ctx.fillStyle = 'rgba(30, 20, 10, 0.16)';
+      ctx.fillRect(Math.round(p.x - w / 2), p.y + 6, w, 8);
+      continue;
+    }
     const tree = /^(olivier|pin|citronnier|figuier|cypres)/.test(k);
     const building = /^(maison|temple|stoa|tour|appentis)/.test(k);
     const rx = tree ? (k.startsWith('cypres') ? 22 : 38) : building ? w * 0.54 : w * 0.42;

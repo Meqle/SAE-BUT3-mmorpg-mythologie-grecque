@@ -1,6 +1,6 @@
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
-import { ALTAR, AGORA_EDGE_SPAWN, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, propFootprint, TAVERNE } from './agoraLayout';
+import { ALTAR, AGORA_EDGE_SPAWN, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, propFootprints, TAVERNE } from './agoraLayout';
 
 export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur';
 
@@ -131,7 +131,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     defaultSpawn: { ...AGORA_SPAWN },
     // collisions = emprise au sol des sprites (voir agoraLayout.ts) + eau du port et de la mer
     solids: [
-      ...[...AGORA_PROPS, { k: 'autel_brasero' as const, ...ALTAR }].map(propFootprint).filter((s): s is NonNullable<typeof s> => s !== null),
+      ...[...AGORA_PROPS, { k: 'autel_brasero' as const, ...ALTAR }].flatMap(propFootprints),
       ...AGORA_WATER.map((r) => ({ ...r, look: 'water' as const }))
     ],
     portals: [
