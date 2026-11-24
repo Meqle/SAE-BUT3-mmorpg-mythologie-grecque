@@ -136,8 +136,8 @@ export const AGORA_GROUND: GroundLayer[] = [
 ];
 
 // tuiles posees une seule fois (pas en repetition)
-export const AGORA_STAMPS: { tile: SolName; x: number; y: number }[] = [
-  { tile: 'medaillon_trident', x: PLAZA.x - 40, y: PLAZA.y - 40 }
+export const AGORA_STAMPS: { tile: SolName; cx: number; cy: number; scale: number }[] = [
+  { tile: 'medaillon_trident', cx: PLAZA.x, cy: PLAZA.y, scale: 1 }
 ];
 
 // couleur moyenne de chaque sol (minimap / carte du monde)

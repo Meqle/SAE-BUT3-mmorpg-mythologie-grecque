@@ -1,7 +1,7 @@
 // heros vu du dessus en pixel art (feuille hero_top.png) : repos / marche / attaque, 4 directions
 // le sprite est pose par les pieds ; la teinte du dieu est un anneau au sol (le sprite garde ses couleurs)
 import { Container, Graphics, Sprite } from 'pixi.js';
-import { getHeroFrames, HeroDir, HeroFrames } from '../assets/mythos';
+import { getHeroFrames, HeroDir, HeroFrames, heroFootLift } from '../assets/mythos';
 import { COLORS } from '../scenes/palette';
 
 // decalage des pieds sous le centre de la boite de collision (32 px) : le bas de la boite tombe juste sous les pieds
@@ -80,7 +80,7 @@ export function createAbovePixelHero(color: number, isLocal: boolean) {
       const fi = Math.floor(time * fps) % list.length;
       sprite.texture = list[fi];
       // rebond d'1 px a chaque pas : les images de marche haut / bas bougent peu les jambes, le pas reste lisible
-      sprite.y = HERO_FEET_OFFSET - (moving && fi % 2 === 1 ? 1 : 0);
+      sprite.y = HERO_FEET_OFFSET + heroFootLift(list[fi]);
       if (isLocal) debugHeroAnim = `${moving ? 'marche' : 'repos'}:${dir}:${fi}`;
       ground.alpha = isLocal ? 0.8 + Math.sin(time * 3) * 0.2 : 1;
     }

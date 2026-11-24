@@ -327,21 +327,11 @@ function paintGround(): Texture {
 
   // medaillon pose une fois, decoupe en disque avec une margelle de pierre
   for (const s of AGORA_STAMPS) {
-    const img = imageOf(solTexture(s.tile));
-    const size = solTexture(s.tile).width;
-    const cx = s.x + size / 2;
-    const cy = s.y + size / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, size / 2 - 2, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(img, s.x, s.y);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.arc(cx, cy, size / 2 - 2, 0, Math.PI * 2);
-    ctx.strokeStyle = '#6b5a48';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    // decor unique rond (fond transparent), centre exactement, agrandi d'un facteur entier
+    const tex = solTexture(s.tile);
+    const size = tex.width * s.scale;
+    const { cx, cy } = s;
+    ctx.drawImage(imageOf(tex), Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
     ctx.beginPath();
     ctx.arc(cx, cy, size / 2 + 1, 0, Math.PI * 2);
     ctx.strokeStyle = '#e3c04b';
@@ -555,7 +545,6 @@ function stepVillager(w: Walker, dt: number, time: number): void {
   }
   const fi = moving ? Math.floor(time * 8 + w.x * 0.01) % 4 : 0;
   w.sprite.texture = frames[w.face][fi];
-  w.sprite.y = moving && fi % 2 === 1 ? -1 : 0; // petit rebond a chaque pas
   w.c.position.set(Math.round(w.x), Math.round(w.y));
   w.c.zIndex = w.y;
 }

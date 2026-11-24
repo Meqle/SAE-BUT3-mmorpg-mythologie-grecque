@@ -29,6 +29,30 @@ let enemyFrames: EnemyFrames | null = null;
 const villagers = new Map<VillagerColor, Record<HeroDir, Texture[]>>();
 const sols = new Map<string, Texture>();
 let heroFrames: HeroFrames | null = null;
+// decalage vertical des pieds de chaque image du heros (pieds remis sur la meme ligne entre repos et marche)
+const footLift = new Map<Texture, number>();
+function measureFeet(sheet: Texture, frames: Texture[], cell: number): void {
+  const c = document.createElement('canvas');
+  c.width = sheet.width;
+  c.height = sheet.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(sheet.source.resource as CanvasImageSource, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  for (const t of frames) {
+    const { x, y, width, height } = t.frame;
+    let bottom = -1;
+    for (let yy = height - 1; yy >= 0 && bottom < 0; yy--) {
+      for (let xx = 0; xx < width; xx++) {
+        if (data[((y + yy) * c.width + x + xx) * 4 + 3] > 0) {
+          bottom = yy;
+          break;
+        }
+      }
+    }
+    footLift.set(t, bottom >= 0 ? cell - 1 - bottom : 0);
+  }
+}
+export const heroFootLift = (t: Texture) => footLift.get(t) ?? 0;
 let loading: Promise<boolean> | null = null;
 
 // decoupe une feuille en cases egales (ligne = direction)
@@ -68,6 +92,8 @@ async function loadAll(): Promise<boolean> {
       attaque: byDir(atk, 64, 48, [0, 1, 2, 3]),
       mort: cut(mort, 64, 48, 0, [0, 1, 2, 3])
     };
+    const walkFrames = [heroFrames.repos, heroFrames.marche].flatMap((r) => Object.values(r).flat());
+    measureFeet(top, walkFrames, 48);
     const e = (n: string) => loaded[`${BASE}/ennemis/${n}.png`];
     const range = (n: number) => Array.from({ length: n }, (_, i) => i);
     enemyFrames = {

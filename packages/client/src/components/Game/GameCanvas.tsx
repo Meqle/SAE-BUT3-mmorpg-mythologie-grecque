@@ -1560,6 +1560,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           zone.cameraMargin,
           zone.pixelArt
         );
+        // outil de dev : camera collee au joueur (captures d'animation)
+        if (import.meta.env.DEV && (window as unknown as { __camSnap?: boolean }).__camSnap) lastView = null;
         lastView = lastView
           ? { ...target, x: lastView.x + (target.x - lastView.x) * 0.12, y: lastView.y + (target.y - lastView.y) * 0.12 }
           : target;
