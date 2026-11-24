@@ -334,26 +334,28 @@ function cliffBand(): AgoraProp[] {
   const r = seeded(808);
   const out: AgoraProp[] = [];
   const crest: DecorName[] = ['buisson_vert', 'buisson_creme', 'laurier', 'sol_fleur_3', 'sol_herbe_7', 'sol_fleur_8', 'sol_herbe_2', 'buisson_rouge'];
-  let x = CLIFF.x0;
-  let i = 0;
-  while (x < CLIFF.x1) {
-    const high = r() < 0.6 || i === 0;
-    const k: DecorName = high ? 'falaise_droite_troncon' : 'falaise_basse_troncon';
-    const [w, h] = DECOR_SIZES[k];
-    const bottom = CLIFF.y + Math.round(Math.sin(i * 1.7) * 4 + (r() - 0.5) * 6);
+  const k: DecorName = 'falaise_droite_troncon';
+  const [w, h] = DECOR_SIZES[k];
+  const bottom = CLIFF.y;
+  // un seul type de troncon, bout a bout, meme hauteur : pas de couture
+  for (let x = CLIFF.x0; x < CLIFF.x1; x += w) {
     out.push(P(k, Math.round(x + w / 2), bottom));
-    // vegetation de crete (1 a 2 par troncon), ordre de dessin juste devant la falaise
+    // vegetation de crete (1 a 2 par troncon), dessinee juste devant la falaise
     const n = 1 + Math.floor(r() * 2);
     for (let j = 0; j < n; j++) {
-      const ck = pick(r, crest);
-      out.push({ k: ck, x: Math.round(x + 14 + r() * (w - 28)), y: bottom - h + 22 + Math.round(r() * 10), flip: r() < 0.5, z: bottom + 2 });
+      out.push({ k: pick(r, crest), x: Math.round(x + 14 + r() * (w - 28)), y: bottom - h + 22 + Math.round(r() * 10), flip: r() < 0.5, z: bottom + 2 });
+    }
+    // jonction avec le troncon precedent (ou le coin) : lierre qui pend et touffe sur la crete
+    {
+      out.push({ k: pick(r, ['sol_lierre_2', 'sol_lierre_3', 'sol_lierre_4'] as DecorName[]), x: Math.round(x), y: bottom - 4, flip: r() < 0.5, z: bottom + 3 });
+      out.push({ k: pick(r, ['buisson_vert', 'laurier', 'buisson_creme'] as DecorName[]), x: Math.round(x), y: bottom - h + 30, flip: r() < 0.5, z: bottom + 3 });
     }
     // eboulis au pied, dans l'eau
-    if (r() < 0.55) out.push(P('rochers_mer', Math.round(x + r() * w), bottom + 56 + Math.round(r() * 40), r() < 0.5));
-    x += w - 1;
-    i++;
+    if (r() < 0.5) out.push(P('rochers_mer', Math.round(x + r() * w), bottom + 60 + Math.round(r() * 40), r() < 0.5));
   }
-  out.unshift(P('falaise_coin', CLIFF.x0 - 74, CLIFF.y + 2, true));
+  // avancees ponctuelles devant la bande
+  out.push(P('falaise_basse_troncon', 2000, bottom + 34), P('falaise_basse_troncon', 2330, bottom + 30, true));
+  out.unshift(P('falaise_coin', CLIFF.x0 - 74, bottom + 2, true));
   return out;
 }
 
