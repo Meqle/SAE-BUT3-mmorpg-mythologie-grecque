@@ -265,8 +265,8 @@
    26
   ],
   "lanterne_pied": [
-   50,
-   76
+   28,
+   92
   ],
   "lanterne_murale": [
    14,
@@ -979,6 +979,14 @@
   "rempart_troncon": [
    97,
    110
+  ],
+  "falaise_droite_troncon": [
+   121,
+   157
+  ],
+  "falaise_basse_troncon": [
+   117,
+   141
   ]
  },
  "sols": {

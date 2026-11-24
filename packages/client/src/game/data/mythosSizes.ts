@@ -67,7 +67,7 @@ export const DECOR_SIZES = {
   ratelier_amphores: [30, 30],
   autel_votif: [24, 32],
   chouette: [15, 26],
-  lanterne_pied: [50, 76],
+  lanterne_pied: [28, 92],
   lanterne_murale: [14, 22],
   brasero_suspendu: [21, 28],
   torche: [12, 32],
