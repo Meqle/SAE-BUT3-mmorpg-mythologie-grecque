@@ -85,6 +85,8 @@ export const AGORA_GROUND: GroundLayer[] = [
   { tile: 'eau_claire', shape: rect(-BIG, SEA_Y, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 10, trim: 'shore', water: 'shallow' },
   { tile: 'eau_profonde', shape: rect(-BIG, QUAY_Y0 + 70, QUAY_X - 150 + BIG, AGORA_H + BIG), wobble: 26, water: 'deep' },
   { tile: 'eau_profonde', shape: rect(-BIG, SEA_Y + 120, AGORA_W + BIG * 2, AGORA_H + BIG), wobble: 26, water: 'deep' },
+  // haut des falaises du sud-est : herbe jusqu'a la crete
+  { tile: 'herbe', shape: poly([1700, 1370], [2460, 1350], [2460, 1470], [1700, 1470]), wobble: 8 },
   // sol de la cite (pave irregulier) : bordure de pierres taillees et herbe qui deborde vers la campagne
   {
     tile: 'paves_mixtes',
@@ -162,6 +164,7 @@ export interface AgoraProp {
   x: number; // milieu de la base
   y: number; // bas de l'image (pied)
   flip?: boolean; // miroir horizontal
+  z?: number; // ordre de dessin force (ex. buisson sur la crete d'une falaise, dessine devant elle)
 }
 
 // objets plats poses au sol : jamais devant le joueur, pas de collision
@@ -322,6 +325,36 @@ function terrace(t: { y: number; x0: number; x1: number; stairX: number }): Agor
     // l'escalier depasse en bas du mur (marches qui descendent sur le niveau bas)
     P('escalier_large', t.stairX, t.y + (stairH - WALL_H))
   ];
+}
+
+// falaise continue : troncons raccordables (haute / basse) en alternance irreguliere, ligne de crete qui ondule,
+// coin a l'extremite ouest, vegetation sur la crete (dessinee devant la falaise), eboulis au pied dans l'eau
+export const CLIFF = { x0: 1806, x1: 2470, y: 1538 };
+function cliffBand(): AgoraProp[] {
+  const r = seeded(808);
+  const out: AgoraProp[] = [];
+  const crest: DecorName[] = ['buisson_vert', 'buisson_creme', 'laurier', 'sol_fleur_3', 'sol_herbe_7', 'sol_fleur_8', 'sol_herbe_2', 'buisson_rouge'];
+  let x = CLIFF.x0;
+  let i = 0;
+  while (x < CLIFF.x1) {
+    const high = r() < 0.6 || i === 0;
+    const k: DecorName = high ? 'falaise_droite_troncon' : 'falaise_basse_troncon';
+    const [w, h] = DECOR_SIZES[k];
+    const bottom = CLIFF.y + Math.round(Math.sin(i * 1.7) * 4 + (r() - 0.5) * 6);
+    out.push(P(k, Math.round(x + w / 2), bottom));
+    // vegetation de crete (1 a 2 par troncon), ordre de dessin juste devant la falaise
+    const n = 1 + Math.floor(r() * 2);
+    for (let j = 0; j < n; j++) {
+      const ck = pick(r, crest);
+      out.push({ k: ck, x: Math.round(x + 14 + r() * (w - 28)), y: bottom - h + 22 + Math.round(r() * 10), flip: r() < 0.5, z: bottom + 2 });
+    }
+    // eboulis au pied, dans l'eau
+    if (r() < 0.55) out.push(P('rochers_mer', Math.round(x + r() * w), bottom + 56 + Math.round(r() * 40), r() < 0.5));
+    x += w - 1;
+    i++;
+  }
+  out.unshift(P('falaise_coin', CLIFF.x0 - 74, CLIFF.y + 2, true));
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -513,8 +546,7 @@ const BASE_PROPS: AgoraProp[] = [
   ...terrace(TERRACE_BEACH),
   P('sol_lierre_2', 700, 1424), P('sol_lierre_6', 860, 1410), P('sol_lierre_3', 1400, 1424),
   // falaises du sud-est au-dessus de la mer, rochers dans l'eau
-  P('falaise_basse', 1912, 1520), P('falaise_droite', 2058, 1540), P('falaise_coin', 2212, 1544, true), P('falaise_droite', 2364, 1540),
-  P('rochers_mer', 1990, 1640), P('rochers_mer', 2330, 1650, true),
+  ...cliffBand(),
   P('trireme', 650, 1750), P('marchand', 1730, 1734, true), P('barque', 1420, 1620), P('barque_filet', 940, 1610, true),
   P('phare', 2190, 1720), P('rocher', 330, 1590), P('rocher', 1570, 1546),
   P('filet_petit', 1520, 1440), P('rames', 950, 1450), P('corde', 1620, 1430),

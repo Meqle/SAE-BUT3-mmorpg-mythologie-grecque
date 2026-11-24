@@ -2,7 +2,8 @@
 // decor en sprites tries par y avec les acteurs (le joueur passe derriere les maisons).
 // Finitions du sol dessinees a la peinture : bordures de pierres taillees, trottoirs et caniveaux,
 // touffes d'herbe qui debordent, sable mouille. L'eau (mer, ecume) est animee a part, sans repeindre le sol.
-import { Container, Graphics, Sprite, Text, TextStyle, Texture, TilingSprite } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+import { buildSea, SEA_FRAMES } from './agoraWater';
 import type { ZoneDefinition, ZonePortal } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
@@ -419,49 +420,6 @@ function hardenAlpha(c: HTMLCanvasElement, rgb: [number, number, number] = [244,
 
 const FOAM_FRAMES = 4;
 
-// ecume le long du rivage : bandes limitees aux bords de l'eau, 4 images en boucle
-function shoreFoam(): { x: number; y: number; frames: Texture[] }[] {
-  const strips = [
-    { x: -MARGIN, y: QUAY_Y0 - 24, w: QUAY_X + MARGIN + 44, h: 48, clipX0: -MARGIN, clipX1: QUAY_X + 40 },
-    { x: QUAY_X - 24, y: QUAY_Y0 - 24, w: 48, h: SEA_Y - QUAY_Y0 + 18, clipX0: QUAY_X - 24, clipX1: QUAY_X + 24 },
-    { x: QUAY_X - 30, y: SEA_Y - 26, w: AGORA_W - QUAY_X + MARGIN + 30, h: 56, clipX0: QUAY_X + 4, clipX1: AGORA_W + MARGIN }
-  ];
-  const shallow = AGORA_GROUND.map((l, i) => ({ l, i })).filter(({ l }) => l.water === 'shallow');
-  return strips.map((s) => {
-    const frames: Texture[] = [];
-    for (let f = 0; f < FOAM_FRAMES; f++) {
-      const c = document.createElement('canvas');
-      c.width = Math.ceil(s.w);
-      c.height = Math.ceil(s.h);
-      const g = c.getContext('2d')!;
-      g.translate(-s.x, -s.y);
-      g.beginPath();
-      g.rect(s.clipX0, s.y, s.clipX1 - s.clipX0, s.h);
-      g.clip();
-      for (const { l, i } of shallow) {
-        traceShape(g, l.shape, 0, l.wobble ?? 0, i * 7.31);
-        g.lineJoin = 'round';
-        g.strokeStyle = '#ffffff';
-        g.setLineDash([9, 4, 5, 7]);
-        g.lineDashOffset = -f * 4;
-        g.lineWidth = 3;
-        g.stroke();
-        // deuxieme vague, plus fine, un peu au large
-        traceShape(g, l.shape, -5 - (f % 2), l.wobble ?? 0, i * 7.31);
-        g.setLineDash([3, 8, 6, 9]);
-        g.lineDashOffset = f * 3;
-        g.lineWidth = 1.6;
-        g.stroke();
-      }
-      hardenAlpha(c);
-      const t = Texture.from(c);
-      t.source.scaleMode = 'nearest';
-      frames.push(t);
-    }
-    return { x: s.x, y: s.y, frames };
-  });
-}
-
 // anneau d'ecume (bateaux, phare, rochers) ou ligne d'ecume (pontons)
 function foamRing(rx: number, ry: number): Texture[] {
   const frames: Texture[] = [];
@@ -606,31 +564,61 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   const W = AGORA_W + MARGIN * 2;
   const H = AGORA_H + MARGIN * 2;
 
-  // eau animee sous le sol : eau claire partout, eau profonde au large (masque), tuiles qui glissent en pixels entiers
-  const shallow = new TilingSprite({ texture: solTexture('eau_claire'), width: W, height: H });
-  const deep = new TilingSprite({ texture: solTexture('eau_profonde'), width: W, height: H });
-  shallow.position.set(-MARGIN, -MARGIN);
-  deep.position.set(-MARGIN, -MARGIN);
-
   const groundTex = paintGround();
-  // masque de l'eau profonde : memes contours ondules que la peinture (pochoir, bord net)
-  const deepMask = new Graphics();
-  AGORA_GROUND.forEach((layer, i) => {
-    if (layer.water !== 'deep') return;
-    deepMask.poly(outline(layer.shape, 0, layer.wobble ?? 0, i * 7.31).flat()).fill(0xffffff);
-  });
-  deep.mask = deepMask;
   const ground = new Sprite(groundTex);
   ground.position.set(-MARGIN, -MARGIN);
-  back.addChild(shallow, deep, deepMask, ground);
 
-  // ecume du rivage et autour des bateaux / pontons / rochers, 4 images en boucle
-  const foamSprites: { s: Sprite; frames: Texture[]; ph: number }[] = [];
-  for (const strip of shoreFoam()) {
+  // mer pre-rendue sous le sol (degrade de profondeur trame, fond visible) + bandes cotieres animees
+  const landOnWater: { x: number; y: number; w: number; h: number }[] = [];
+  const landSprites: { tex: Texture; x: number; y: number; flip?: boolean }[] = [];
+  const hulls: { x: number; y: number; rx: number; ry: number }[] = [];
+  const cliffShadows: { x: number; y: number; w: number; h: number }[] = [];
+  for (const p of AGORA_PROPS) {
+    const [w] = DECOR_SIZES[p.k];
+    const k = p.k as string;
+    if (k.startsWith('falaise') || k.startsWith('quai_droit') || k === 'rochers_mer' || k === 'phare' || (k === 'rocher' && p.y > SEA_Y)) {
+      landSprites.push({ tex: decorTexture(p.k), x: p.x, y: p.y, flip: p.flip });
+      if (k.startsWith('falaise')) cliffShadows.push({ x: p.x - w / 2 + 8, y: p.y - 8, w, h: 30 });
+    }
+    if (k === 'trireme' || k === 'marchand') hulls.push({ x: p.x + 6, y: p.y - 24, rx: w * 0.4, ry: 16 });
+    if (k === 'barque' || k === 'barque_filet') hulls.push({ x: p.x + 4, y: p.y - 14, rx: w * 0.44, ry: 12 });
+
+    if (k === 'ponton_v' || k === 'ponton_h') hulls.push({ x: p.x + 4, y: p.y + 2, rx: w * 0.55, ry: 6 });
+  }
+  const sea = buildSea({
+    W,
+    H,
+    margin: MARGIN,
+    traceWater: (g) => {
+      AGORA_GROUND.forEach((layer, i) => {
+        if (layer.water !== 'shallow') return;
+        traceShape(g, layer.shape, 0, layer.wobble ?? 0, i * 7.31);
+        g.fill();
+      });
+    },
+    land: landOnWater,
+    landSprites,
+    hulls,
+    shadows: cliffShadows,
+    sand: solTexture('sable'),
+    shallowTile: solTexture('eau_claire'),
+    deepTile: solTexture('eau_profonde'),
+    strips: [
+      { x: -MARGIN, y: QUAY_Y0 - 60, w: QUAY_X + MARGIN + 160, h: SEA_Y - QUAY_Y0 - 20 },
+      { x: -MARGIN, y: SEA_Y - 80, w: AGORA_W + MARGIN * 2, h: 240 }
+    ]
+  });
+  const seaBase = new Sprite(sea.base);
+  seaBase.position.set(-MARGIN, -MARGIN);
+  back.addChild(seaBase, ground);
+
+  // ressac anime le long des cotes (6 images) et anneaux d'ecume autour des bateaux / pontons / rochers (4 images)
+  const foamSprites: { s: Sprite; frames: Texture[]; ph: number; n: number }[] = [];
+  for (const strip of sea.strips) {
     const s = new Sprite(strip.frames[0]);
     s.position.set(strip.x, strip.y);
     back.addChild(s);
-    foamSprites.push({ s, frames: strip.frames, ph: 0 });
+    foamSprites.push({ s, frames: strip.frames, ph: 0, n: SEA_FRAMES });
   }
   const ringCache = new Map<string, Texture[]>();
   const ring = (rx: number, ry: number) => {
@@ -648,14 +636,13 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
     s.anchor.set(0.5);
     s.position.set(Math.round(x), Math.round(y));
     back.addChild(s);
-    foamSprites.push({ s, frames, ph });
+    foamSprites.push({ s, frames, ph, n: FOAM_FRAMES });
   };
   AGORA_PROPS.forEach((p, i) => {
     const [w] = DECOR_SIZES[p.k];
     if (p.k === 'trireme' || p.k === 'marchand') foamAt(p.x, p.y - 34, w * 0.36, 12, i);
     else if (p.k === 'barque' || p.k === 'barque_filet') foamAt(p.x, p.y - 20, w * 0.42, 9, i);
-    else if (p.k === 'phare') foamAt(p.x, p.y - 8, w * 0.46, 10, i);
-    else if (p.k === 'rocher' && p.y > SEA_Y) foamAt(p.x, p.y - 8, w * 0.46, 8, i);
+
     else if (p.k === 'ponton_v') foamAt(p.x, p.y - 4, w * 0.55, 4, i);
     else if (p.k === 'ponton_h') foamAt(p.x, p.y - 3, w * 0.5, 4, i);
   });
@@ -664,11 +651,10 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   const glints = new Graphics();
   const glintSpots: [number, number, number][] = [];
   const r = seeded(99);
-  for (let i = 0; i < 90; i++) {
-    const west = i % 3 === 0;
-    const x = west ? -180 + r() * (QUAY_X + 120) : -150 + r() * (AGORA_W + 300);
-    const y = west ? QUAY_Y0 + 30 + r() * (SEA_Y - QUAY_Y0) : SEA_Y + 30 + r() * 300;
-    glintSpots.push([Math.round(x), Math.round(y), r() * 6.28]);
+  for (let tries = 0; glintSpots.length < 120 && tries < 4000; tries++) {
+    const x = Math.round(-150 + r() * (AGORA_W + 300));
+    const y = Math.round(QUAY_Y0 + r() * (AGORA_H - QUAY_Y0 + 150));
+    if (sea.depthAt(x, y) > 70) glintSpots.push([x, y, r() * 6.28]);
   }
   for (const b of basinWater()) {
     for (let k = 0; k < 5; k++) glintSpots.push([Math.round(b.x + (r() - 0.5) * b.rx * 2), Math.round(b.y + (r() - 0.5) * b.ry * 2), r() * 6.28]);
@@ -682,10 +668,10 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
     s.anchor.set(0.5, 1);
     s.position.set(p.x, p.y);
     if (p.flip) s.scale.x = -1;
-    if (isFlatProp(p.k)) {
+    if (isFlatProp(p.k) && p.z === undefined) {
       back.addChild(s);
     } else {
-      s.zIndex = p.y;
+      s.zIndex = p.z ?? p.y;
       depth.push(s);
     }
   }
@@ -724,20 +710,23 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
       lastTime = time;
       for (const w of walkers) stepVillager(w, dt, time);
 
-      // l'eau glisse lentement (pixels entiers), le large dans l'autre sens
-      shallow.tilePosition.set(Math.round(time * 5) % 160, Math.round(Math.sin(time * 0.6) * 6));
-      deep.tilePosition.set(-Math.round(time * 3) % 160, Math.round(time * 2) % 160);
-
+      // ressac : 6 images par cycle (~2,4 s) ; anneaux d'ecume : 4 images a 4 img/s
       const frame = Math.floor(time * 4);
       if (frame !== lastFrame) {
         lastFrame = frame;
-        for (const f of foamSprites) f.s.texture = f.frames[(frame + Math.round(f.ph)) % FOAM_FRAMES];
+        const surf = Math.floor(time * 2.5);
+        for (const f of foamSprites) f.s.texture = f.frames[((f.n === SEA_FRAMES ? surf : frame) + Math.round(f.ph)) % f.n];
       }
 
       glints.clear();
       for (const [x, y, ph] of glintSpots) {
         const a = Math.sin(time * 1.8 + ph);
-        if (a > 0.6) glints.rect(x + (Math.floor(time * 2 + ph) % 3), y, 2, 1).fill({ color: 0xffffff, alpha: 0.9 });
+        // petite crete de vague : apparait, s'etire, disparait
+        if (a > 0.55) {
+          const len = a > 0.85 ? 4 : a > 0.7 ? 3 : 2;
+          glints.rect(x, y, len, 1).fill({ color: 0xffffff, alpha: 0.85 });
+          if (a > 0.8) glints.rect(x + 1, y - 1, len - 2, 1).fill({ color: 0xd8f4ff, alpha: 0.7 });
+        }
       }
 
       portals.forEach((p, i) => {
