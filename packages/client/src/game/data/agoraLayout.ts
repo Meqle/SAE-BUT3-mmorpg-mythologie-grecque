@@ -165,6 +165,8 @@ export interface AgoraProp {
   y: number; // bas de l'image (pied)
   flip?: boolean; // miroir horizontal
   z?: number; // ordre de dessin force (ex. buisson sur la crete d'une falaise, dessine devant elle)
+  crop?: [number, number]; // ne garder que les colonnes [x, x + largeur] de l'image
+  deco?: boolean; // purement visuel : jamais de collision
 }
 
 // objets plats poses au sol : jamais devant le joueur, pas de collision
@@ -312,18 +314,26 @@ function terrace(t: { y: number; x0: number; x1: number; stairX: number }): Agor
   const fw = DECOR_SIZES.mur_fin_pente[0];
   const sx0 = t.stairX - STAIR_W / 2;
   const sx1 = t.stairX + STAIR_W / 2;
-  const left = run('mur_droit_troncon', sx0 - Math.round((sx0 - t.x0) / tw) * tw, sx0, t.y);
-  const right = run('mur_droit_troncon', sx1, sx1 + Math.round((t.x1 - sx1) / tw) * tw, t.y);
+  // les troncons s'enfoncent de OV px sous les piliers de l'escalier (pas de vide entre mur et escalier)
+  const OV = 12;
+  const nl = Math.round((sx0 + OV - t.x0) / tw);
+  const nr = Math.round((t.x1 - (sx1 - OV)) / tw);
+  const left = run('mur_droit_troncon', sx0 + OV - nl * tw, sx0 + OV, t.y);
+  const right = run('mur_droit_troncon', sx1 - OV, sx1 - OV + nr * tw, t.y);
   const lx = left.length ? left[0].x - tw / 2 : sx0;
   const rx = right.length ? right[right.length - 1].x + tw / 2 : sx1;
-  const stairH = DECOR_SIZES.escalier_large[1];
+  const [sw, sh] = DECOR_SIZES.escalier_large;
+  const sy = t.y + (sh - WALL_H); // l'escalier depasse en bas du mur (marches qui descendent sur le niveau bas)
+  const PIL = 26; // largeur des piliers de l'escalier, redessines devant les troncons
   return [
     ...left,
     ...right,
-    P('mur_fin_pente', Math.round(lx - fw / 2), t.y, true),
-    P('mur_fin_pente', Math.round(rx + fw / 2), t.y),
-    // l'escalier depasse en bas du mur (marches qui descendent sur le niveau bas)
-    P('escalier_large', t.stairX, t.y + (stairH - WALL_H))
+    // extremites en pente collees au dernier troncon (3 px de recouvrement)
+    P('mur_fin_pente', Math.round(lx - fw / 2 + 3), t.y, true),
+    P('mur_fin_pente', Math.round(rx + fw / 2 - 3), t.y),
+    P('escalier_large', t.stairX, sy),
+    { k: 'escalier_large', x: Math.round(t.stairX - sw / 2 + PIL / 2), y: sy, crop: [0, PIL], z: t.y + 1, deco: true },
+    { k: 'escalier_large', x: Math.round(t.stairX + sw / 2 - PIL / 2), y: sy, crop: [sw - PIL, PIL], z: t.y + 1, deco: true }
   ];
 }
 
@@ -441,7 +451,9 @@ const BASE_PROPS: AgoraProp[] = [
   P('statue_athlete', 1036, 994), P('statue_guerrier', 1364, 994, true),
   ...[32, 58, 122, 148, 212, 238, 302, 328].map((deg) => {
     const a = (deg * Math.PI) / 180;
-    return P('banc', Math.round(PLAZA.x + Math.cos(a) * 206), Math.round(PLAZA.y + Math.sin(a) * 206 + 8));
+    // sur les cotes est / ouest le banc longe la place du nord au sud (vu en long)
+    const side = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+    return P(side ? 'banc_cote' : 'banc', Math.round(PLAZA.x + Math.cos(a) * 206), Math.round(PLAZA.y + Math.sin(a) * 206 + (side ? 16 : 8)));
   }),
   P('brasero_trepied', 1150, 788), P('brasero_trepied', 1250, 788),
   P('plante_pot', 1010, 610), P('plante_pot', 1392, 612), P('pot_fleurs', 990, 1050), P('pot_fleurs', 1410, 1048),
@@ -523,7 +535,7 @@ const BASE_PROPS: AgoraProp[] = [
   ...grove(990, 1000, 70, 60, 5, 61, ['olivier_1', 'olivier_2', 'citronnier'], 0.6),
   ...grove(1010, 1262, 70, 40, 5, 62, ['cypres_1', 'figuier', 'olivier_2'], 0.6),
   ...grove(700, 1290, 60, 26, 4, 63, ['citronnier', 'cypres_2', 'olivier_1'], 0.7),
-  P('pot_fleurs', 760, 1236), P('pot_fleurs', 900, 1236), P('banc', 790, 1270), P('banc', 880, 1268),
+  P('pot_fleurs', 760, 1236), P('pot_fleurs', 900, 1236), P('banc', 752, 1292), P('banc', 912, 1290),
   P('vigne', 600, 1214), P('chouette', 1060, 1180),
   ...heap(560, 1458, ['tonneau', 'seau', 'panier'], 28),
 
@@ -638,9 +650,9 @@ export const AGORA_NPC = {
   damon: { x: 2150, y: 1276 },
   elena: { x: MARKET.x - 4, y: MARKET.y + 62 },
   cassandre: { x: FOUNTAIN.x, y: FOUNTAIN.y + 84 },
-  theron: { x: 2236, y: 866 },
-  iris: { x: 1870, y: 470 },
-  philon: { x: 610, y: 470 },
+  theron: { x: 2140, y: 852 },
+  iris: { x: 1838, y: 448 },
+  philon: { x: 662, y: 462 },
   neree: { x: 372, y: 1050 }
 };
 
@@ -659,7 +671,7 @@ export function propFootprints(p: AgoraProp): (Rect & { look: FootLook })[] {
   const one = footprintOne(p);
   const k = p.k as string;
   const [W, H] = DECOR_SIZES[p.k];
-  if (k === 'escalier_large') {
+  if (k === 'escalier_large' && !p.deco) {
     const side = (cx: number) => ({ x: Math.round(cx - 9), y: p.y - H + 4, w: 18, h: H - 6, look: 'block' as FootLook });
     return [side(p.x - W / 2 + 9), side(p.x + W / 2 - 9)];
   }
@@ -669,7 +681,7 @@ export function propFootprints(p: AgoraProp): (Rect & { look: FootLook })[] {
 function footprintOne(p: AgoraProp): (Rect & { look: FootLook }) | null {
   const [W, H] = DECOR_SIZES[p.k];
   const k = p.k as string;
-  if (FLAT.has(p.k) || IN_WATER.has(p.k) || k.startsWith('sol_')) return null;
+  if (p.deco || FLAT.has(p.k) || IN_WATER.has(p.k) || k.startsWith('sol_')) return null;
   const box = (w: number, h: number, look: FootLook, lift = 2, cx = p.x) => ({
     x: Math.round(cx - w / 2),
     y: Math.round(p.y - lift - h),
@@ -712,7 +724,11 @@ function footprintOne(p: AgoraProp): (Rect & { look: FootLook }) | null {
   if (k === 'bassin') return box(W * 0.92, 26, 'fountain', 2);
   if (k.startsWith('caisses')) return box(W * 0.85, 18, 'block', 2);
   if (k === 'bitte') return box(W * 0.6, 12, 'block', 2);
-  if (k === 'autel_brasero' || k === 'estrade' || k === 'panneau') return box(W * 0.85, 22, 'block', 2);
+  if (k === 'autel_brasero') return box(W * 0.7, 14, 'block', 2); // base reelle de l'autel (marches)
+  if (k === 'banc_cote') return box(10, 22, 'block', 3);
+  if (k === 'estrade' || k === 'panneau') return box(W * 0.85, 22, 'block', 2);
+  // petits objets (moins de 24 px de large) : on les contourne ou on passe a cote, jamais bloquants
+  if (W < 24) return null;
   // petits accessoires : collision seulement s'ils ne sont pas minuscules
   if (W * H < 330) return null;
   return box(Math.max(8, W * 0.8), Math.min(10, H * 0.4), 'block', 2);

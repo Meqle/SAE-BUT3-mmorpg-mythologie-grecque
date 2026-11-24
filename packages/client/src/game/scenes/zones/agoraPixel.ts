@@ -2,7 +2,7 @@
 // decor en sprites tries par y avec les acteurs (le joueur passe derriere les maisons).
 // Finitions du sol dessinees a la peinture : bordures de pierres taillees, trottoirs et caniveaux,
 // touffes d'herbe qui debordent, sable mouille. L'eau (mer, ecume) est animee a part, sans repeindre le sol.
-import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { buildSea, SEA_FRAMES } from './agoraWater';
 import type { ZoneDefinition, ZonePortal } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
@@ -553,7 +553,9 @@ function stepVillager(w: Walker, dt: number, time: number): void {
       }
     }
   }
-  w.sprite.texture = frames[w.face][moving ? Math.floor(time * 8 + w.x * 0.01) % 4 : 0];
+  const fi = moving ? Math.floor(time * 8 + w.x * 0.01) % 4 : 0;
+  w.sprite.texture = frames[w.face][fi];
+  w.sprite.y = moving && fi % 2 === 1 ? -1 : 0; // petit rebond a chaque pas
   w.c.position.set(Math.round(w.x), Math.round(w.y));
   w.c.zIndex = w.y;
 }
@@ -664,7 +666,11 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   // objets plats au sol (filets, pontons...) : toujours sous les acteurs
   const depth: Container[] = [];
   for (const p of AGORA_PROPS) {
-    const s = new Sprite(decorTexture(p.k));
+    const full = decorTexture(p.k);
+    const tex = p.crop
+      ? new Texture({ source: full.source, frame: new Rectangle(full.frame.x + p.crop[0], full.frame.y, p.crop[1], full.frame.height) })
+      : full;
+    const s = new Sprite(tex);
     s.anchor.set(0.5, 1);
     s.position.set(p.x, p.y);
     if (p.flip) s.scale.x = -1;

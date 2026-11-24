@@ -248,6 +248,7 @@ export const DECOR_SIZES = {
   rempart_troncon: [97, 110],
   falaise_droite_troncon: [121, 157],
   falaise_basse_troncon: [117, 141],
+  banc_cote: [14, 32],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export type DecorName = keyof typeof DECOR_SIZES;

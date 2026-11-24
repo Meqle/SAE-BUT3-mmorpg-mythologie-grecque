@@ -19,7 +19,7 @@ import { createHero, hexColor, HeroSprite, stackLabels } from '../../game/player
 import { createZoneScene, Scene } from '../../game/scenes';
 import { loadMythos } from '../../game/assets/mythos';
 import { ALTAR, FOUNTAIN } from '../../game/data/agoraLayout';
-import { HERO_FEET_OFFSET } from '../../game/hero/abovePixel';
+import { debugHeroAnim, HERO_FEET_OFFSET } from '../../game/hero/abovePixel';
 import { COLORS, css } from '../../game/scenes/palette';
 import { GameSettings, loadSettings, saveSettings } from '../../game/settings';
 import {
@@ -943,6 +943,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         };
         (window as unknown as { __zone?: (id: ZoneId) => void }).__zone = (id) => loadZone(id);
         (window as unknown as { __pos?: () => { x: number; y: number } }).__pos = () => ({ x: player.x, y: player.y });
+        (window as unknown as { __anim?: () => string }).__anim = () => debugHeroAnim;
       }
 
       const syncOthers = (mode: ViewMode, time: number) => {

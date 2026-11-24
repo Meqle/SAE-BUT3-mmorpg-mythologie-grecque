@@ -6,6 +6,8 @@ import { COLORS } from '../scenes/palette';
 
 // decalage des pieds sous le centre de la boite de collision (32 px) : le bas de la boite tombe juste sous les pieds
 export const HERO_FEET_OFFSET = 12;
+// etat d'animation du heros local (outil de dev : verification des captures)
+export let debugHeroAnim = '';
 
 const REPOS_FPS = 2;
 const MARCHE_FPS = 8;
@@ -68,13 +70,18 @@ export function createAbovePixelHero(color: number, isLocal: boolean) {
         const f = Math.floor((time - attackStart) * ATTAQUE_FPS);
         if (f < frames.attaque[dir].length) {
           sprite.texture = frames.attaque[dir][f];
+          sprite.y = HERO_FEET_OFFSET;
           return;
         }
         attackStart = -1;
       }
       const list = moving ? frames.marche[dir] : frames.repos[dir];
       const fps = moving ? MARCHE_FPS : REPOS_FPS;
-      sprite.texture = list[Math.floor(time * fps) % list.length];
+      const fi = Math.floor(time * fps) % list.length;
+      sprite.texture = list[fi];
+      // rebond d'1 px a chaque pas : les images de marche haut / bas bougent peu les jambes, le pas reste lisible
+      sprite.y = HERO_FEET_OFFSET - (moving && fi % 2 === 1 ? 1 : 0);
+      if (isLocal) debugHeroAnim = `${moving ? 'marche' : 'repos'}:${dir}:${fi}`;
       ground.alpha = isLocal ? 0.8 + Math.sin(time * 3) * 0.2 : 1;
     }
   };
