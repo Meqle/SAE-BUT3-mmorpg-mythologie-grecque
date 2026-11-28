@@ -2,6 +2,10 @@
 // tout est charge une fois au demarrage du jeu, en "nearest" pour garder les vrais pixels
 import { Assets, Rectangle, Texture } from 'pixi.js';
 import { DECOR_SIZES, DecorName, SOL_NAMES, SolName } from '../data/mythosSizes';
+import { loadNpcFrames } from './mythosPnj';
+import TAVERNE_PLAN from '../data/interieurs/taverne.json';
+import FORGE_PLAN from '../data/interieurs/forge.json';
+import INFIRMERIE_PLAN from '../data/interieurs/infirmerie.json';
 
 const BASE = '/assets/mythos';
 
@@ -26,9 +30,24 @@ export type VillagerColor = (typeof VILLAGER_COLORS)[number];
 
 const decor = new Map<string, Texture>();
 let enemyFrames: EnemyFrames | null = null;
-const villagers = new Map<VillagerColor, Record<HeroDir, Texture[]>>();
+// accessoires des villageois (feuilles 48x56 : 8 px de marge au-dessus pour les chapeaux)
+export const VILLAGER_ACCESSORIES = ['chapeau_paille', 'chapeau_pecheur', 'bonnet_laine', 'bandeau_rouge', 'panier', 'cruche', 'sac_grain'] as const;
+export type VillagerAccessory = (typeof VILLAGER_ACCESSORIES)[number];
+const villagers = new Map<string, Record<HeroDir, Texture[]>>();
+const villagerKey = (c: VillagerColor, a?: VillagerAccessory) => (a ? `${c}__${a}` : c);
+const villagerUrl = (key: string) => `${BASE}/pnj/villageois/pnj_villageois_${key}.png`;
 const sols = new Map<string, Texture>();
 let heroFrames: HeroFrames | null = null;
+// heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
+export interface HeroSideFrames { repos: Texture[]; course: Texture[] }
+let heroSide: HeroSideFrames | null = null;
+// interieurs en vue de cote : mur, sol, rambarde et meubles de chaque piece (public/assets/mythos/interieurs)
+const interieur = new Map<string, Texture>();
+export interface InterieurPlan {
+  cfg: { RW: number; RH: number; WALL: number; HG: number; HM?: number; MEZZ: boolean; STOP: number | null; MX0?: number; MEZZ_Y?: number; FIRE: number[] | null; EMB: number[] | null; WIN: number[][] };
+  meubles: { k: string; x: number; b: number; w: number; h: number; up: boolean }[];
+}
+export const INTERIEUR_PLANS: Record<string, InterieurPlan> = { taverne: TAVERNE_PLAN, forge: FORGE_PLAN, infirmerie: INFIRMERIE_PLAN };
 // decalage vertical des pieds de chaque image du heros (pieds remis sur la meme ligne entre repos et marche)
 const footLift = new Map<Texture, number>();
 function measureFeet(sheet: Texture, frames: Texture[], cell: number): void {
@@ -75,9 +94,15 @@ async function loadAll(): Promise<boolean> {
   const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort'].map((n) => `${BASE}/heros/${n}.png`);
   const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort'];
   const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
-  const villagerUrls = VILLAGER_COLORS.map((c) => `${BASE}/pnj/pnj_villageois_${c}.png`);
+  const villagerKeys = VILLAGER_COLORS.flatMap((c) => [villagerKey(c), ...VILLAGER_ACCESSORIES.map((a) => villagerKey(c, a))]);
+  const villagerUrls = villagerKeys.map(villagerUrl);
+  const sideUrls = ['hero_side_repos', 'hero_side_course'].map((n) => `${BASE}/heros/${n}.png`);
+  const interieurUrls = Object.entries(INTERIEUR_PLANS).flatMap(([piece, plan]) => [
+    ...['mur', 'sol', ...(plan.cfg.MEZZ ? ['rambarde'] : [])].map((n) => `${BASE}/interieurs/${piece}/${n}.png`),
+    ...[...new Set(plan.meubles.map((m) => m.k))].map((k) => `${BASE}/interieurs/${piece}/meubles/${k}.png`)
+  ]);
   try {
-    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls]);
+    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...sideUrls, ...interieurUrls]);
     for (const tex of Object.values(loaded)) {
       tex.source.scaleMode = 'nearest';
     }
@@ -109,7 +134,12 @@ async function loadAll(): Promise<boolean> {
         mort: cut(e('minotaure_top_mort'), 120, 104, 0, range(7))
       }
     };
-    for (const c of VILLAGER_COLORS) villagers.set(c, byDir(loaded[`${BASE}/pnj/pnj_villageois_${c}.png`], 48, 48, range(4)));
+    heroSide = {
+      repos: cut(loaded[`${BASE}/heros/hero_side_repos.png`], 64, 48, 0, range(5)),
+      course: cut(loaded[`${BASE}/heros/hero_side_course.png`], 64, 48, 0, range(8))
+    };
+    for (const u of interieurUrls) interieur.set(u.slice(BASE.length + '/interieurs/'.length, -4), loaded[u]);
+    for (const k of villagerKeys) villagers.set(k, byDir(loaded[villagerUrl(k)], 48, 56, range(4)));
     return true;
   } catch (err) {
     console.warn('[mythos] sprites introuvables, on garde le rendu vectoriel', err);
@@ -119,7 +149,7 @@ async function loadAll(): Promise<boolean> {
 
 // a appeler (et attendre) avant de creer les scenes et les heros
 export function loadMythos(): Promise<boolean> {
-  if (!loading) loading = loadAll();
+  if (!loading) loading = loadAll().then(async (ok) => { await loadNpcFrames(); return ok; });
   return loading;
 }
 
@@ -128,7 +158,10 @@ export const decorTexture = (name: DecorName) => decor.get(name) ?? Texture.EMPT
 export const solTexture = (name: SolName) => sols.get(name) ?? Texture.EMPTY;
 export const getHeroFrames = () => heroFrames;
 export const getEnemyFrames = () => enemyFrames;
-export const getVillagerFrames = (c: VillagerColor) => villagers.get(c) ?? null;
+export const getHeroSideFrames = () => heroSide;
+// ex. interieurTexture('taverne/mur'), interieurTexture('taverne/meubles/2_comptoir')
+export const interieurTexture = (name: string) => interieur.get(name) ?? Texture.EMPTY;
+export const getVillagerFrames = (c: VillagerColor, acc?: VillagerAccessory) => villagers.get(villagerKey(c, acc)) ?? null;
 
 // autel du brasero : version eteinte (flamme effacee, braises sombres) generee une fois depuis le sprite allume
 let brazierOff: Texture | null = null;

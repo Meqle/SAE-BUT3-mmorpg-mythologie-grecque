@@ -991,6 +991,78 @@
   "banc_cote": [
    14,
    32
+  ],
+  "etal_cote_large_bleu_droite": [
+   66,
+   72
+  ],
+  "etal_cote_large_bleu_gauche": [
+   66,
+   72
+  ],
+  "etal_cote_large_rouge_droite": [
+   66,
+   72
+  ],
+  "etal_cote_large_rouge_gauche": [
+   66,
+   72
+  ],
+  "etal_cote_large_ocre_droite": [
+   66,
+   72
+  ],
+  "etal_cote_large_ocre_gauche": [
+   66,
+   72
+  ],
+  "etal_cote_large_vert_droite": [
+   66,
+   72
+  ],
+  "etal_cote_large_vert_gauche": [
+   66,
+   72
+  ],
+  "panneau_route": [
+   42,
+   52
+  ],
+  "borne_milliaire": [
+   27,
+   36
+  ],
+  "charrette_foin": [
+   80,
+   59
+  ],
+  "filets_nasses": [
+   54,
+   42
+  ],
+  "enclos_chevres": [
+   76,
+   54
+  ],
+  "poulailler": [
+   52,
+   48
+  ],
+  "abreuvoir": [
+   44,
+   28
+  ],
+  "meule_foin": [
+   48,
+   46
+  ],
+  "mur_coin_rentrant_b": [
+   111,
+   83
+  ],
+  "mur_pilier": [
+   59,
+   92
   ]
  },
  "sols": {
