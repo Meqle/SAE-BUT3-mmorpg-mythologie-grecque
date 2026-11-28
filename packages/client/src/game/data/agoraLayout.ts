@@ -21,8 +21,9 @@ export const FOUNTAIN = { x: 830, y: 1190 }; // centre de la fontaine de Cassand
 export const MARKET = { x: 1840, y: 1205 }; // place ronde du marche
 export const AGORA_SPAWN = { x: 1196, y: 1230 };
 // murs de soutenement (bas du mur = sol du niveau bas ; haut du mur, 83 px plus haut = sol du niveau haut)
-export const TERRACE_TEMPLE = { y: 500, x0: 919, x1: 1481, stairX: 1200 }; // terrasse haute du temple
-export const TERRACE_BEACH = { y: 1423, x0: 616, x1: 1481, stairX: 1200 }; // la ville au-dessus de la plage
+// ends : extremites du mur (le mur du temple tourne vers le nord ; celui de la plage a un coin rentrant a l'ouest, un pilier a l'est)
+export const TERRACE_TEMPLE = { y: 500, x0: 919, x1: 1481, stairX: 1200, ends: ['pilier', 'pilier'] as ['pilier', 'pilier'] }; // terrasse haute du temple (piliers : pas de mur nord-sud apres un coin)
+export const TERRACE_BEACH = { y: 1423, x0: 616, x1: 1481, stairX: 1200, ends: ['rentrant', 'pilier'] as ['rentrant', 'pilier'] }; // la ville au-dessus de la plage
 const WALL_H = 83;
 const STAIR_W = 157;
 export const AGORA_EDGE_SPAWN = { west: { x: 120, y: 776 }, east: { x: 2270, y: 768 } };
@@ -93,7 +94,7 @@ export const AGORA_GROUND: GroundLayer[] = [
     shape: poly([380, 330], [520, 190], [760, 140], [1000, 150], [1430, 140], [1700, 180], [1980, 230], [2150, 330], [2330, 470], [2330, 1390], [1500, 1396], [1000, 1392], [430, 1394], [380, 900]),
     wobble: 16,
     trim: 'curb',
-    tint: 'rgba(70, 45, 25, 0.10)'
+    tint: 'rgba(70, 45, 25, 0.2)'
   },
   // quai de pierre grise du port
   { tile: 'paves_gris', shape: rect(QUAY_X, QUAY_Y0 - 40, 130, SEA_Y - QUAY_Y0 - 30), edge: { color: '#4a4038', width: 3 }, quay: true },
@@ -109,10 +110,10 @@ export const AGORA_GROUND: GroundLayer[] = [
   // ruelles en pave gris, rues secondaires claires (trottoir + caniveau)
   { tile: 'paves_gris', shape: path(RUELLE_W), trim: 'street' },
   { tile: 'paves_gris', shape: path(RUELLE_E), trim: 'street' },
-  { tile: 'paves_clairs', shape: path(RUE_NW), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
-  { tile: 'paves_clairs', shape: path(RUE_NE), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
-  { tile: 'paves_clairs', shape: path(RUE_MARCHE), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
-  { tile: 'paves_clairs', shape: path(RUE_SUD), trim: 'street', tint: 'rgba(255, 250, 235, 0.16)' },
+  { tile: 'paves_clairs', shape: path(RUE_NW), trim: 'street', tint: 'rgba(255, 250, 235, 0.26)' },
+  { tile: 'paves_clairs', shape: path(RUE_NE), trim: 'street', tint: 'rgba(255, 250, 235, 0.26)' },
+  { tile: 'paves_clairs', shape: path(RUE_MARCHE), trim: 'street', tint: 'rgba(255, 250, 235, 0.26)' },
+  { tile: 'paves_clairs', shape: path(RUE_SUD), trim: 'street', tint: 'rgba(255, 250, 235, 0.26)' },
   // placettes irregulieres
   { tile: 'dalles', shape: poly([520, 440], [640, 404], [700, 470], [690, 566], [600, 590], [520, 548]), wobble: 6, trim: 'curb' },
   { tile: 'dalles', shape: poly([1830, 430], [1950, 404], [2014, 480], [1990, 566], [1880, 586], [1822, 520]), wobble: 6, trim: 'curb' },
@@ -123,10 +124,10 @@ export const AGORA_GROUND: GroundLayer[] = [
   { tile: 'dalles', shape: circle(MARKET.x, MARKET.y, 66), trim: 'curb' },
   { tile: 'dalles', shape: poly([2090, 1244], [2296, 1240], [2310, 1334], [2084, 1338]), trim: 'curb' },
   // avenues principales (legerement courbes, plus claires que le sol de la ville)
-  { tile: 'paves_clairs', shape: path(AVE_W), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
-  { tile: 'paves_clairs', shape: path(AVE_E), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
-  { tile: 'paves_clairs', shape: path(AVE_S), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
-  { tile: 'paves_clairs', shape: path(AVE_N), trim: 'street', tint: 'rgba(255, 250, 235, 0.22)' },
+  { tile: 'paves_clairs', shape: path(AVE_W), trim: 'street', tint: 'rgba(255, 250, 235, 0.32)' },
+  { tile: 'paves_clairs', shape: path(AVE_E), trim: 'street', tint: 'rgba(255, 250, 235, 0.32)' },
+  { tile: 'paves_clairs', shape: path(AVE_S), trim: 'street', tint: 'rgba(255, 250, 235, 0.32)' },
+  { tile: 'paves_clairs', shape: path(AVE_N), trim: 'street', tint: 'rgba(255, 250, 235, 0.32)' },
   // parvis du temple
   { tile: 'dalles', shape: poly([1030, 318], [1370, 318], [1356, 420], [1044, 420]), trim: 'curb' },
   // grande place circulaire
@@ -308,10 +309,21 @@ function run(k: DecorName, x0: number, x1: number, y: number): AgoraProp[] {
   const n = Math.max(1, Math.round((x1 - x0) / w));
   return Array.from({ length: n }, (_, i) => P(k, Math.round(x0 + w / 2 + i * w), y));
 }
-// mur de terrasse : troncons de part et d'autre d'un escalier large, extremites en pente
-function terrace(t: { y: number; x0: number; x1: number; stairX: number }): AgoraProp[] {
+// extremites d'un mur de terrasse : en pente, coin sortant (le mur tourne vers le nord ; miroir a gauche),
+// coin rentrant (P13v2, retour vers le sud a gauche) ou pilier carre de fin de mur (P13v2)
+type WallEnd = 'pente' | 'coin' | 'rentrant' | 'pilier';
+const END_SPRITE: Record<WallEnd, DecorName> = { pente: 'mur_fin_pente', coin: 'mur_coin_sortant', rentrant: 'mur_coin_rentrant_b', pilier: 'mur_pilier' };
+function wallEnd(e: WallEnd, edge: number, y: number, left: boolean): AgoraProp {
+  const k = END_SPRITE[e];
+  const w = DECOR_SIZES[k][0];
+  // colle au dernier troncon (3 px de recouvrement) ; les sprites dessines pour la droite sont retournes a gauche
+  const flip = (e === 'pente' || e === 'coin') ? left : false;
+  return P(k, Math.round(left ? edge - w / 2 + 3 : edge + w / 2 - 3), y, flip);
+}
+// mur de terrasse : troncons de part et d'autre d'un escalier large, extremites au choix
+function terrace(t: { y: number; x0: number; x1: number; stairX: number; ends?: [WallEnd, WallEnd] }): AgoraProp[] {
   const tw = DECOR_SIZES.mur_droit_troncon[0];
-  const fw = DECOR_SIZES.mur_fin_pente[0];
+  const [endL, endR] = t.ends ?? ['pente', 'pente'];
   const sx0 = t.stairX - STAIR_W / 2;
   const sx1 = t.stairX + STAIR_W / 2;
   // les troncons s'enfoncent de OV px sous les piliers de l'escalier (pas de vide entre mur et escalier)
@@ -328,9 +340,8 @@ function terrace(t: { y: number; x0: number; x1: number; stairX: number }): Agor
   return [
     ...left,
     ...right,
-    // extremites en pente collees au dernier troncon (3 px de recouvrement)
-    P('mur_fin_pente', Math.round(lx - fw / 2 + 3), t.y, true),
-    P('mur_fin_pente', Math.round(rx + fw / 2 - 3), t.y),
+    wallEnd(endL, lx, t.y, true),
+    wallEnd(endR, rx, t.y, false),
     P('escalier_large', t.stairX, sy),
     { k: 'escalier_large', x: Math.round(t.stairX - sw / 2 + PIL / 2), y: sy, crop: [0, PIL], z: t.y + 1, deco: true },
     { k: 'escalier_large', x: Math.round(t.stairX + sw / 2 - PIL / 2), y: sy, crop: [sw - PIL, PIL], z: t.y + 1, deco: true }
@@ -410,8 +421,10 @@ function stallFacing(deg: number, color: number): { k: DecorName; flip: boolean 
   if (a > 245 && a < 295) return { k: `etal_${c}` as DecorName, flip: false }; // nord : de face
   if (a >= 295 && a < 338) return { k: `etal_diag_${c}` as DecorName, flip: false }; // nord-est : diagonale vers le sud-ouest
   if (a > 202 && a <= 245) return { k: `etal_diag_${c}` as DecorName, flip: true }; // nord-ouest : diagonale vers le sud-est
-  if (a >= 338 || a < 40) return { k: `etal_cote_${c}` as DecorName, flip: false }; // est : comptoir vers l'ouest
-  if (a > 140 && a <= 202) return { k: `etal_cote_${c}` as DecorName, flip: true }; // ouest : comptoir vers l'est
+  // etals de cote larges (66 px, P13v3) : _droite = fond a gauche, comptoir ouvert vers la droite (est) ; _gauche = miroir
+  const col = ['bleu', 'rouge', 'ocre', 'vert'][c - 1];
+  if (a >= 338 || a < 40) return { k: `etal_cote_large_${col}_gauche` as DecorName, flip: false }; // est : comptoir vers l'ouest
+  if (a > 140 && a <= 202) return { k: `etal_cote_large_${col}_droite` as DecorName, flip: false }; // ouest : comptoir vers l'est
   return { k: `etal_dos_${c}` as DecorName, flip: a > 90 }; // sud : vus de dos
 }
 
@@ -419,7 +432,7 @@ const marketStalls: AgoraProp[] = (() => {
   const r = seeded(77);
   const out: AgoraProp[] = [];
   // angles irreguliers, ouvertures vers la rue du marche (nord-ouest) et la rue du sud (ouest)
-  const angles = [250, 287, 322, 354, 22, 52, 82, 108, 136, 174, 214];
+  const angles = [250, 287, 322, 348, 26, 52, 82, 108, 136, 174, 214]; // etals de cote larges a l'est : un peu ecartes
   angles.forEach((deg, i) => {
     const a = (deg * Math.PI) / 180;
     const rad = 150 + r() * 22;
@@ -465,20 +478,21 @@ const BASE_PROPS: AgoraProp[] = [
   ...heap(660, 712, ['amphore_2', 'amphore_3', 'plante_pot'], 4),
   P('banniere_rouge', 950, 752),
   // le long de la rue nord-ouest : maisons de cote (facade vers la rue a l'ouest)
-  P('maison_cote_2', 850, 562, true), P('maison_cote_1', 776, 386, true),
+  P('maison_cote_2', 850, 562, true), P('maison_cote_1', 820, 395, true), // (decalee : son toit ne recouvre plus la cour ni la maison du sud)
   ...heap(920, 580, ['caisse', 'sac_1', 'panier'], 5),
   // placette nord-ouest (puits) et maisons autour
-  P('maison_3', 470, 424), P('maison_cote_3', 380, 588),
+  P('maison_3', 486, 410), P('maison_cote_3', 372, 560), // (sa facade n'est plus cachee par le toit de la maison a auvent)
   P('puits', 600, 520), P('banc', 560, 456), ...heap(652, 560, ['seau', 'jarre', 'sac_2'], 6),
   P('olivier_2', 510, 600),
   // cour fermee au nord (maison de face, muret a portail, treille, appentis)
-  P('maison_2', 760, 236), P('muret_portail', 760, 318), P('treille', 860, 318), P('appentis', 556, 262),
-  ...heap(700, 300, ['tonneau', 'bois'], 7),
+  P('maison_2', 760, 176), P('muret_portail', 720, 250), P('treille', 820, 250), P('appentis', 556, 262),
+  ...heap(770, 214, ['tonneau', 'bois'], 7),
 
   // === petit bois du nord-ouest (bord de carte) ===
   ...grove(170, 330, 175, 300, 26, 31, ['pin_1', 'pin_2', 'olivier_1', 'olivier_2', 'cypres_1', 'cypres_2', 'pin_1']),
   ...grove(440, 120, 120, 60, 6, 32, ['pin_2', 'olivier_1', 'cypres_2']),
   P('colonne_brisee', 240, 640), P('colonne_couchee', 120, 680), P('rocher', 60, 650),
+  P('borne_milliaire', 196, 714), // borne au bord de la route de l'ouest
 
   // === quartier nord-est ===
   P('stoa', 1590, 726),
@@ -502,6 +516,8 @@ const BASE_PROPS: AgoraProp[] = [
   ...run('rempart_troncon', 2254, 2448, 708), P('tour_rempart', 2230, 716),
   ...run('rempart_troncon', 2254, 2448, 942), P('tour_rempart', 2230, 950),
   P('banniere_rouge', 2190, 712), P('banniere_rouge', 2190, 858, true),
+  // panneau au carrefour de l'avenue est et de la rue du marche
+  P('panneau_route', 1712, 852),
   P('sol_lierre_4', 2290, 709), P('sol_lierre_1', 2370, 943),
 
   // === sud de l'avenue est : maisons vues de dos (leur facade donne sur l'avenue) ===
@@ -526,6 +542,11 @@ const BASE_PROPS: AgoraProp[] = [
   FORGE, P('brasero_bas', 2096, 1262), P('bois', 2290, 1300), P('ratelier_lances', 2300, 1210),
   P('appentis', 2300, 1150, true), P('bouclier', 2136, 1318), P('tonneau', 2268, 1246),
   ...grove(2250, 1010, 70, 60, 4, 51, ['olivier_2', 'cypres_1', 'figuier'], 0.8),
+  // petite ferme au bord de la falaise, derriere la cour de la forge : meule, enclos a chevres, abreuvoir, poulailler
+  P('meule_foin', 2086, 1388), P('enclos_chevres', 2162, 1390), P('abreuvoir', 2228, 1384), P('poulailler', 2290, 1388, true),
+  P('sol_herbe_3', 2120, 1394), P('sol_herbe_6', 2250, 1392),
+  // charrette de foin a l'entree du marche (rue du sud)
+  P('charrette_foin', 1620, 1300),
 
   // === sud-ouest : maisons de dos le long de l'avenue, jardin de soins ===
   P('maison_dos_1', 452, 960),
@@ -551,6 +572,7 @@ const BASE_PROPS: AgoraProp[] = [
   P('bitte', 326, 958), P('bitte', 326, 1218),
   P('barque_filet', 170, 1110), P('barque', 170, 1360, true), P('marchand', 90, 1640),
   P('filet', 404, 1066), P('corde', 340, 1010), P('ancre', 362, 1130), P('rames', 410, 1300),
+  P('filets_nasses', 338, 1176), // filets et nasses au bord du quai
   ...heap(364, 900, ['caisses_1', 'tonneau', 'sac_2'], 24), ...heap(390, 1196, ['tonneau', 'caisse', 'amphore_1'], 25),
   ...heap(400, 1410, ['caisses_2', 'cageot_2'], 26),
 
@@ -632,7 +654,7 @@ export const AGORA_VILLAGERS: AgoraVillager[] = [
   { color: 'blanc', path: [[1196, 1100], [1190, 1230], [1204, 1320]], speed: 24 },
   { color: 'olive', path: [[712, 744], [742, 640], [706, 520], [654, 432]], speed: 28 },
   { color: 'safran', path: ring(MARKET.x, MARKET.y + 2, 92, 54, 12), loop: true, speed: 22 },
-  { color: 'gris', path: [[372, 960], [372, 1150]], speed: 20 },
+  { color: 'gris', path: [[372, 890], [372, 995]], speed: 20 }, // s'arrete avant Neree (372, 1050)
   { color: 'brun', path: [[660, 1454], [1100, 1456]], speed: 30 },
   { color: 'rouge', path: [[1792, 772], [1822, 640], [1778, 500]], speed: 27 },
   { color: 'bleu', path: [[1240, 1282], [1420, 1262], [1600, 1218]], speed: 29 },
@@ -695,6 +717,8 @@ function footprintOne(p: AgoraProp): (Rect & { look: FootLook }) | null {
   // relief : la face entiere du mur bloque (on ne passe que par les escaliers)
   if (k === 'mur_droit_troncon' || k === 'mur_droit') return box(W, WALL_H - 2, 'block', 0);
   if (k === 'mur_fin_pente') return box(W * 0.92, H - 10, 'block', 0);
+  if (k === 'mur_coin_sortant' || k === 'mur_coin_rentrant' || k === 'mur_coin_rentrant_b') return box(W, WALL_H - 2, 'block', 0);
+  if (k === 'mur_pilier') return box(W - 4, WALL_H - 2, 'block', 0);
   if (k.startsWith('falaise')) return box(W, H - 24, 'rock', 0);
   if (k.startsWith('quai_droit')) return box(W, H - 6, 'block', 0);
   if (k === 'rempart_troncon' || k === 'rempart') return box(W, H - 10, 'block', 0);
@@ -706,10 +730,19 @@ function footprintOne(p: AgoraProp): (Rect & { look: FootLook }) | null {
   if (k === 'muret_portail') return box(W * 0.94, 16, 'block');
   if (k === 'treille') return box(W * 0.9, 16, 'block');
   if (k === 'appentis') return box(W * 0.85, 32, 'house');
-  if (k.startsWith('etal_cote')) return box(W - 6, 34, 'stall');
+  if (k.startsWith('etal_cote')) return box(k.includes('large') ? W - 14 : W - 6, 32, 'stall');
   if (k.startsWith('etal_diag') || k === 'etal_angle') return box(W * 0.78, 30, 'stall');
   if (k.startsWith('etal') || k === 'tente_marchand') return box(W - 12, 24, 'stall');
   if (k === 'charrette_marchand') return box(W * 0.8, 14, 'block');
+  // P13 : ferme et divers
+  if (k === 'panneau_route') return box(8, 6, 'column', 1);
+  if (k === 'borne_milliaire') return box(W * 0.7, 10, 'column', 2);
+  if (k === 'charrette_foin') return box(W * 0.8, 16, 'block');
+  if (k === 'filets_nasses') return box(W * 0.8, 14, 'block');
+  if (k === 'enclos_chevres') return box(W - 4, 30, 'block');
+  if (k === 'poulailler') return box(W * 0.85, 22, 'house');
+  if (k === 'abreuvoir') return box(W * 0.9, 14, 'block');
+  if (k === 'meule_foin') return box(W * 0.8, 18, 'block');
   if (k === 'fontaine_poseidon') return box(W - 18, 56, 'fountain', 4);
   if (['olivier_1', 'olivier_2', 'pin_1', 'pin_2'].includes(k)) return box(30, 16, 'olive', 3);
   if (k === 'citronnier' || k === 'figuier') return box(20, 12, 'olive', 3);

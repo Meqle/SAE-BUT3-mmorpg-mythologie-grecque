@@ -8,7 +8,7 @@ import type { ZoneDefinition, ZonePortal } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
 import { COLORS } from '../palette';
-import { decorTexture, getVillagerFrames, solTexture } from '../../assets/mythos';
+import { decorTexture, getVillagerFrames, solTexture, type VillagerAccessory } from '../../assets/mythos';
 import { DECOR_SIZES } from '../../data/mythosSizes';
 import {
   AGORA_GROUND,
@@ -487,6 +487,7 @@ interface Walker {
   v: AgoraVillager;
   c: Container;
   sprite: Sprite;
+  frames: NonNullable<ReturnType<typeof getVillagerFrames>>;
   seg: number;
   dirSign: 1 | -1;
   pause: number;
@@ -496,9 +497,31 @@ interface Walker {
   r: () => number;
 }
 
+// accessoire par villageois (meme index que AGORA_VILLAGERS ; undefined = version de base), deterministe :
+// paniers/cruches/sacs vers le marche et la fontaine, chapeaux de paille/pecheur aux quais et a la plage,
+// jamais le meme accessoire pour deux villageois voisins (11 sur 16 equipes)
+const VILLAGER_ACC: (VillagerAccessory | undefined)[] = [
+  'chapeau_paille', // 0 bleu : avenue ouest, vers le quai
+  undefined, // 1 rouge : tour de la place
+  'sac_grain', // 2 ocre : avenue est
+  undefined, // 3 blanc : allee du point d'arrivee
+  'bonnet_laine', // 4 olive : montee nord-ouest
+  'panier', // 5 safran : tour du marche
+  'chapeau_pecheur', // 6 gris : quai ouest
+  'chapeau_paille', // 7 brun : bord de plage
+  'bandeau_rouge', // 8 rouge : montee nord-est
+  'sac_grain', // 9 bleu : chemin vers le marche
+  'bonnet_laine', // 10 gris : immobile au marche, vu de dos (un objet porte serait cache)
+  undefined, // 11 blanc : immobile nord-ouest
+  undefined, // 12 ocre : immobile devant le temple
+  'cruche', // 13 olive : immobile pres de la fontaine
+  'chapeau_pecheur', // 14 safran : immobile a la plage
+  undefined // 15 brun : immobile pres du quai ouest
+];
+
 function createVillagers(): Walker[] {
   return AGORA_VILLAGERS.flatMap((v, i) => {
-    const frames = getVillagerFrames(v.color);
+    const frames = getVillagerFrames(v.color, VILLAGER_ACC[i]);
     if (!frames) return [];
     const c = new Container();
     const shadow = new Graphics().ellipse(0, -1, 11, 4).fill({ color: 0x1a1423, alpha: 0.28 });
@@ -507,7 +530,7 @@ function createVillagers(): Walker[] {
     c.addChild(shadow, sprite);
     const start = v.at ?? v.path![0];
     const r = seeded(500 + i);
-    const w: Walker = { v, c, sprite, seg: 0, dirSign: 1, pause: r() * 2, face: v.face ?? 'bas', x: start[0], y: start[1], r };
+    const w: Walker = { v, c, sprite, frames, seg: 0, dirSign: 1, pause: r() * 2, face: v.face ?? 'bas', x: start[0], y: start[1], r };
     c.position.set(w.x, w.y);
     c.zIndex = w.y;
     return [w];
@@ -515,7 +538,7 @@ function createVillagers(): Walker[] {
 }
 
 function stepVillager(w: Walker, dt: number, time: number): void {
-  const frames = getVillagerFrames(w.v.color)!;
+  const frames = w.frames;
   const path = w.v.path;
   let moving = false;
   if (path && path.length > 1) {
