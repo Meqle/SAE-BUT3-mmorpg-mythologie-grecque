@@ -5,7 +5,8 @@ import { COLORS } from './scenes/palette';
 import { createAboveHero } from './hero/above';
 import { createSideHero } from './hero/side';
 import { createAbovePixelHero } from './hero/abovePixel';
-import { mythosReady } from './assets/mythos';
+import { createSidePixelHero } from './hero/sidePixel';
+import { getHeroSideFrames, mythosReady } from './assets/mythos';
 
 export interface HeroSprite {
   container: Container;
@@ -41,7 +42,8 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
   // vue du dessus : sprite pixel art si les images MYTHOS sont chargees, sinon dessin vectoriel
   const pixel = mythosReady() ? createAbovePixelHero(color, isLocal) : null;
   const above = pixel ?? createAboveHero(color, isLocal, heroClass);
-  const side = createSideHero(color, isLocal, heroClass);
+  const sidePixel = getHeroSideFrames() ? createSidePixelHero(color, isLocal) : null;
+  const side = sidePixel ?? createSideHero(color, isLocal, heroClass);
   const label = createLabel(name, isLocal);
   const bodyWrap = new Container();
   bodyWrap.addChild(above.view, side.view);
@@ -58,7 +60,7 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
       mode = m;
       above.view.visible = m === 'top-down';
       side.view.visible = m === 'side-view';
-      hero.labelY = m === 'top-down' ? (pixel ? -40 : -20) : -33;
+      hero.labelY = m === 'top-down' ? (pixel ? -40 : -20) : sidePixel ? -36 : -33;
       label.position.y = hero.labelY;
     },
     face: (dx) => {
