@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container } from 'pixi.js';
-import { GODS_LORE, ServerInfo, ViewMode } from '@greek-myth/shared';
+import { GODS_LORE, PLAYER_HALF, ServerInfo, ViewMode } from '@greek-myth/shared';
 import { placeLayer, View, viewAround } from '../../game/camera';
 import { DIVINE_SKILLS, HERO_CLASSES } from '../../game/data/classes';
 import { ITEMS, RARITY_HEX, RARITY_LABEL } from '../../game/data/items';
@@ -258,6 +258,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       let iFrames = 0;
       let portalLockTimer = 0;
       let previousJump = false;
+      let previousUp = false;
+      let previousDown = false;
+      let stairRequest = false; // touche E au pied / en haut de l'escalier (comme l'invite « E ↑ Monter »)
       let comboCount = 0;
       let hasteTimer = 0;
       let cameraShake = 0;
@@ -304,14 +307,14 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         if (scene.depth?.length) depthLayer.addChild(...scene.depth);
 
         npcs = zone.npcs.map((n) => {
-          const sprite = createNpcSprite(n.npcId, n.x, n.y);
+          const sprite = createNpcSprite(n.npcId, n.x, n.y, zone.viewMode);
           npcLayer.addChild(sprite.container);
           return sprite;
         });
         refreshNpcBadges();
 
         interactables = zone.interactables.map((inter) => {
-          const sprite = createInteractableSprite(inter);
+          const sprite = createInteractableSprite(inter, zone.viewMode);
           sprite.container.zIndex = inter.y;
           interactLayer.addChild(sprite.container);
           return sprite;
@@ -820,7 +823,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
       const performInteract = () => {
         const nearest = findNearestInteraction();
-        if (!nearest) return;
+        if (!nearest) {
+          if (ZONES[stateRef.current.zoneId]?.stairs) stairRequest = true;
+          return;
+        }
 
         if (nearest.kind === 'npc') {
           setDialogue(resolveNpcDialogue(stateRef.current, nearest.npcId));
@@ -1068,6 +1074,34 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           right: keyboard.isRight(),
           jumpStarted
         }, zone, dt, speedMult);
+
+        // escalier "touche haut" (interieurs en vue de cote) : au pied on monte, en haut on descend
+        const upNow = keyboard.isUp();
+        const downNow = keyboard.isDown();
+        if (zone.stairs && mode === 'side-view' && player.isGrounded) {
+          const st = zone.stairs;
+          const feet = player.y + PLAYER_HALF;
+          let moved = false;
+          if (((upNow && !previousUp) || stairRequest) && Math.abs(feet - st.groundY) < 3 && player.x >= st.bottomX) {
+            player.x = st.arriveUpX;
+            player.y = st.upperY - PLAYER_HALF;
+            moved = true;
+          } else if (((downNow && !previousDown) || stairRequest) && Math.abs(feet - st.upperY) < 3 && player.x >= st.topX) {
+            player.x = st.arriveDownX;
+            player.y = st.groundY - PLAYER_HALF;
+            moved = true;
+          }
+          if (moved) {
+            player.vx = 0;
+            player.vy = 0;
+            facingDir = -1;
+            lastView = null;
+            sound.playPortal();
+          }
+        }
+        previousUp = upNow;
+        previousDown = downNow;
+        stairRequest = false;
 
         // Attaque geree par Clic gauche ou touche configuree
         if (mode === 'side-view' && ((jumpStarted && wasGrounded) || (!wasGrounded && player.isGrounded))) {
@@ -1484,7 +1518,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         // 8. PNJ & Objets
         for (const npc of npcs) {
           const near = Math.hypot(npc.x - player.x, npc.y - player.y) < 66;
-          npc.update(time, near);
+          npc.update(time, near, player.x, player.y);
         }
         for (const inter of interactables) {
           const done = inter.def.kind === 'trial_stele'
@@ -1526,6 +1560,17 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         hero.animate(moving, airborne, time);
         hero.container.position.set(player.x, player.y);
         syncOthers(mode, time);
+        // etiquette du heros remontee au-dessus de celle d'un PNJ tout proche (sinon les noms se chevauchent)
+        {
+          let lift = 0;
+          for (const npc of npcs) {
+            if (Math.abs(npc.x - player.x) < 70 && Math.abs(npc.y - player.y) < 40) {
+              lift = mode === 'side-view' ? 14 : 26;
+              break;
+            }
+          }
+          if (lift) hero.label.position.y = hero.labelY - lift;
+        }
         // tri en profondeur : zIndex = y du pied
         hero.container.zIndex = player.y + HERO_FEET_OFFSET;
         for (const other of others.values()) other.container.zIndex = other.container.y + HERO_FEET_OFFSET;
@@ -1558,7 +1603,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           window.innerWidth,
           window.innerHeight,
           zone.cameraMargin,
-          zone.pixelArt
+          zone.pixelArt,
+          zone.viewHeight
         );
         // outil de dev : camera collee au joueur (captures d'animation)
         if (import.meta.env.DEV && (window as unknown as { __camSnap?: boolean }).__camSnap) lastView = null;
@@ -1600,7 +1646,14 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           setDashCd(dashCooldown > 0.05 ? dashCooldown : 0);
 
           const nearest = findNearestInteraction();
-          setInteractPrompt(nearest ? nearest.label : null);
+          // escalier : invite « Monter / Descendre » quand on est au pied de la marche
+          let stairHint: string | null = null;
+          if (zone.stairs && zone.viewMode === 'side-view' && player.isGrounded) {
+            const feetY = player.y + PLAYER_HALF;
+            if (Math.abs(feetY - zone.stairs.groundY) < 3 && player.x >= zone.stairs.bottomX) stairHint = '↑ Monter';
+            else if (Math.abs(feetY - zone.stairs.upperY) < 3 && player.x >= zone.stairs.topX) stairHint = '↓ Descendre';
+          }
+          setInteractPrompt(nearest ? nearest.label : stairHint);
 
           const engageDist = zone.id === 'rivage' ? 680 : 460;
           const boss = enemies.find(

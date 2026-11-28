@@ -321,7 +321,9 @@ export interface InteractableSprite {
   update: (time: number, done: boolean, nearPlayer: boolean, sealed?: boolean) => void;
 }
 
-export function createInteractableSprite(def: ZoneInteractable): InteractableSprite {
+export function createInteractableSprite(def: ZoneInteractable, viewMode?: string): InteractableSprite {
+  // etabli en vue de cote : le dessin vectoriel de dessus jure avec le decor, on ne garde que l'invite
+  const flatBench = def.kind === 'workbench' && viewMode === 'side-view';
   const container = new Container();
   container.position.set(def.x, def.y);
 
@@ -365,9 +367,11 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
     base.rect(-3, -4, 6, 7).fill(COLORS.gold).stroke({ ...LINE, width: 0.7 });
     label.y = -18;
   } else if (def.kind === 'workbench') {
-    base.circle(0, 0, 14).fill(shaded(COLORS.bronze, BRONZE_SHADE)).stroke({ ...LINE, width: 1.6 });
-    base.circle(0, 0, 8).fill({ color: COLORS.gold, alpha: 0.75 });
-    label.y = -22;
+    if (!flatBench) {
+      base.circle(0, 0, 14).fill(shaded(COLORS.bronze, BRONZE_SHADE)).stroke({ ...LINE, width: 1.6 });
+      base.circle(0, 0, 8).fill({ color: COLORS.gold, alpha: 0.75 });
+    }
+    label.y = flatBench ? -40 : -22;
   } else if (def.kind === 'stele' || def.kind === 'trial_stele') {
     const h = def.kind === 'trial_stele' ? 38 : 34;
     base.roundRect(-10, -h, 20, h, 3).fill(shaded(COLORS.marbleLit, COLORS.marbleShade)).stroke({ ...LINE, width: 1.6 });
@@ -397,6 +401,10 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
       container.visible = true;
       glow.clear();
       ring.clear();
+      if (flatBench) {
+        label.visible = false; // l'invite du bas (« E ... ») suffit, l'etiquette masquerait le nom du heros
+        return;
+      }
 
       if (altar) {
         altar.texture = brazierTexture(done);

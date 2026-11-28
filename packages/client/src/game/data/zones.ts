@@ -97,6 +97,9 @@ export interface ZoneDefinition {
   recommendedLevel: string;
   safeZone: boolean;
   pixelArt?: boolean; // rendu en sprites pixel art (zoom entier, pixels nets)
+  viewHeight?: number; // hauteur de monde visible (defaut 480) : plus petit = plus zoome (interieurs)
+  // escalier "touche haut" en vue de cote : au pied (x >= bottomX, au sol) haut = monter ; en haut (x >= topX) bas = descendre
+  stairs?: { bottomX: number; topX: number; groundY: number; upperY: number; arriveUpX: number; arriveDownX: number };
   width: number;
   height: number;
   cameraMargin: number;
@@ -113,7 +116,7 @@ const olive = (cx: number, cy: number): ZoneSolid => ({ x: cx - 20, y: cy - 20, 
 const cypress = (cx: number, cy: number): ZoneSolid => ({ x: cx - 14, y: cy - 14, w: 28, h: 28, look: 'cypress' });
 const rock = (cx: number, cy: number, w = 52, h = 40): ZoneSolid => ({ x: cx - w / 2, y: cy - h / 2, w, h, look: 'rock' });
 const ruin = (x: number, y: number, w: number, h: number): ZoneSolid => ({ x, y, w, h, look: 'ruin' });
-const stall = (x: number, y: number, w: number, h: number, variant = 0): ZoneSolid => ({ x, y, w, h, look: 'stall', variant });
+export const stall = (x: number, y: number, w: number, h: number, variant = 0): ZoneSolid => ({ x, y, w, h, look: 'stall', variant });
 
 export const ZONES: Record<ZoneId, ZoneDefinition> = {
   agora: {
@@ -168,8 +171,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 46,
         h: 26,
         toZone: 'taverne_interieur',
-        spawnX: 480,
-        spawnY: 575,
+        spawnX: 70,
+        spawnY: 226 - PLAYER_HALF,
         label: 'Entrer : Taverne'
       },
       {
@@ -179,8 +182,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 46,
         h: 26,
         toZone: 'forge_interieur',
-        spawnX: 460,
-        spawnY: 555,
+        spawnX: 70,
+        spawnY: 156 - PLAYER_HALF,
         label: 'Entrer : Forge'
       },
       {
@@ -190,8 +193,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 46,
         h: 26,
         toZone: 'apothicairerie_interieur',
-        spawnX: 460,
-        spawnY: 555,
+        spawnX: 70,
+        spawnY: 146 - PLAYER_HALF,
         label: 'Entrer : Infirmerie'
       }
     ],
@@ -686,37 +689,35 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
   }
 ,
   taverne_interieur: {
+    // vue de cote en coupe (planches P12v3 + P14, outil SAE_BUT3 graphismes/outils/proto_salles.py)
+    // rez-de-chaussee : pieds a y 226 ; mezzanine (x >= 150) : pieds a y 88 ; escalier tout a droite
     id: 'taverne_interieur',
     name: 'Taverne des Héros',
     subtitle: 'Intérieur — Cité de l’Agora',
     realm: 'olympus',
-    viewMode: 'top-down',
+    viewMode: 'side-view',
     recommendedLevel: 'Zone sûre',
     safeZone: true,
-    width: 960,
-    height: 680,
-    cameraMargin: 24,
-    defaultSpawn: { x: 480, y: 565 },
+    pixelArt: true,
+    viewHeight: 176,
+    width: 401,
+    height: 238,
+    cameraMargin: 0,
+    defaultSpawn: { x: 110, y: 226 - PLAYER_HALF },
     solids: [
-      { x: 0, y: 0, w: 960, h: 48, look: 'wall' },
-      { x: 0, y: 0, w: 36, h: 680, look: 'wall' },
-      { x: 924, y: 0, w: 36, h: 680, look: 'wall' },
-      { x: 0, y: 644, w: 420, h: 36, look: 'wall' },
-      { x: 540, y: 644, w: 420, h: 36, look: 'wall' },
-      // Comptoir nord & tables de banquet
-      stall(360, 110, 240, 44, 0),
-      stall(130, 270, 145, 52, 1),
-      stall(685, 270, 145, 52, 1),
-      stall(130, 440, 145, 52, 2),
-      stall(685, 440, 145, 52, 2)
+      { x: 0, y: 226, w: 401, h: 12, look: 'wall' },        // sol du rez-de-chaussee
+      { x: 150, y: 88, w: 251, h: 10, look: 'platform' },   // plancher de la mezzanine
+      { x: 372, y: 150, w: 29, h: 76, look: 'wall' },       // pied de l'escalier : on s'arrete devant
+      { x: 146, y: 30, w: 4, h: 58, look: 'wall' }          // bord gauche de la mezzanine
     ],
+    stairs: { bottomX: 350, topX: 362, groundY: 226, upperY: 88, arriveUpX: 380, arriveDownX: 352 },
     portals: [
       {
         id: 'taverne_to_agora',
-        x: 428,
-        y: 630,
-        w: 104,
-        h: 48,
+        x: 0,
+        y: 170,
+        w: 34,
+        h: 56,
         toZone: 'agora',
         spawnX: doorX(TAVERNE),
         spawnY: TAVERNE.y + 42,
@@ -724,8 +725,8 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       }
     ],
     npcs: [
-      { npcId: 'dionysios', x: 480, y: 194 },
-      { npcId: 'homere', x: 760, y: 185 }
+      { npcId: 'dionysios', x: 268, y: 226 - PLAYER_HALF },
+      { npcId: 'homere', x: 300, y: 88 - PLAYER_HALF }
     ],
     interactables: [],
     spawns: []
@@ -735,34 +736,25 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     name: 'Atelier de la Forge',
     subtitle: 'Intérieur — Forge de Damon',
     realm: 'olympus',
-    viewMode: 'top-down',
+    viewMode: 'side-view',
     recommendedLevel: 'Zone sûre',
     safeZone: true,
-    width: 920,
-    height: 660,
-    cameraMargin: 24,
-    defaultSpawn: { x: 460, y: 550 },
+    pixelArt: true,
+    viewHeight: 176,
+    width: 482,
+    height: 176,
+    cameraMargin: 0,
+    defaultSpawn: { x: 110, y: 156 - PLAYER_HALF },
     solids: [
-      { x: 0, y: 0, w: 920, h: 48, look: 'wall' },
-      { x: 0, y: 0, w: 36, h: 660, look: 'wall' },
-      { x: 884, y: 0, w: 36, h: 660, look: 'wall' },
-      { x: 0, y: 624, w: 400, h: 36, look: 'wall' },
-      { x: 520, y: 624, w: 400, h: 36, look: 'wall' },
-      // Fourneau nord, enclumes et rateliers d'armes
-      { x: 375, y: 78, w: 170, h: 58, look: 'altar' },
-      { x: 428, y: 245, w: 64, h: 38, look: 'anvil' },
-      stall(110, 180, 110, 44, 0),
-      stall(700, 180, 110, 44, 0),
-      stall(110, 390, 110, 44, 2),
-      stall(700, 390, 110, 44, 2)
+      { x: 0, y: 156, w: 482, h: 12, look: 'wall' }
     ],
     portals: [
       {
         id: 'forge_to_agora',
-        x: 408,
-        y: 610,
-        w: 104,
-        h: 48,
+        x: 0,
+        y: 100,
+        w: 34,
+        h: 56,
         toZone: 'agora',
         spawnX: doorX(FORGE),
         spawnY: FORGE.y + 42,
@@ -770,10 +762,10 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       }
     ],
     npcs: [
-      { npcId: 'damon', x: 325, y: 265 }
+      { npcId: 'damon', x: 200, y: 156 - PLAYER_HALF }
     ],
     interactables: [
-      { id: 'etabli_forge', targetId: 'craft_forge', label: 'Forger des équipements', kind: 'workbench', x: 460, y: 318, radius: 56 }
+      { id: 'etabli_forge', targetId: 'craft_forge', label: 'Forger des équipements', kind: 'workbench', x: 108, y: 156 - PLAYER_HALF, radius: 20 }
     ],
     spawns: []
   },
@@ -782,32 +774,25 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     name: 'Infirmerie de Cassandre',
     subtitle: 'Intérieur — Alchimie & Soins',
     realm: 'olympus',
-    viewMode: 'top-down',
+    viewMode: 'side-view',
     recommendedLevel: 'Zone sûre',
     safeZone: true,
-    width: 920,
-    height: 660,
-    cameraMargin: 24,
-    defaultSpawn: { x: 460, y: 550 },
+    pixelArt: true,
+    viewHeight: 176,
+    width: 536,
+    height: 176,
+    cameraMargin: 0,
+    defaultSpawn: { x: 110, y: 146 - PLAYER_HALF },
     solids: [
-      { x: 0, y: 0, w: 920, h: 48, look: 'wall' },
-      { x: 0, y: 0, w: 36, h: 660, look: 'wall' },
-      { x: 884, y: 0, w: 36, h: 660, look: 'wall' },
-      { x: 0, y: 624, w: 400, h: 36, look: 'wall' },
-      { x: 520, y: 624, w: 400, h: 36, look: 'wall' },
-      { x: 430, y: 225, w: 60, h: 60, look: 'fountain' },
-      stall(115, 165, 120, 44, 1),
-      stall(685, 165, 120, 44, 1),
-      stall(115, 385, 120, 44, 1),
-      stall(685, 385, 120, 44, 1)
+      { x: 0, y: 146, w: 536, h: 12, look: 'wall' }
     ],
     portals: [
       {
         id: 'apoth_to_agora',
-        x: 408,
-        y: 610,
-        w: 104,
-        h: 48,
+        x: 0,
+        y: 90,
+        w: 34,
+        h: 56,
         toZone: 'agora',
         spawnX: doorX(INFIRMERIE),
         spawnY: INFIRMERIE.y + 42,
@@ -815,10 +800,10 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
       }
     ],
     npcs: [
-      { npcId: 'cassandre', x: 340, y: 265 }
+      { npcId: 'cassandre', x: 206, y: 146 - PLAYER_HALF }
     ],
     interactables: [
-      { id: 'etabli_alchimie', targetId: 'craft_alchimie', label: 'Brasser des potions (Alchimie)', kind: 'workbench', x: 460, y: 325, radius: 56 }
+      { id: 'etabli_alchimie', targetId: 'craft_alchimie', label: 'Brasser des potions (Alchimie)', kind: 'workbench', x: 110, y: 146 - PLAYER_HALF, radius: 20 }
     ],
     spawns: []
   }
@@ -884,7 +869,7 @@ export function stepZoneMovement(
     body.vy = 0;
   }
 
-  if (mode === 'side-view' && input.jumpStarted && body.isGrounded) {
+  if (mode === 'side-view' && input.jumpStarted && body.isGrounded && !zone.safeZone) {
     body.vy = JUMP_VELOCITY;
     body.isGrounded = false;
   }
