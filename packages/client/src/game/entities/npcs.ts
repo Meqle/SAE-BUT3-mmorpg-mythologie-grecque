@@ -1,4 +1,5 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { getNpcFrames } from '../assets/mythosPnj';
 import { NPCS, NpcDef } from '../data/story';
 import type { NpcQuestBadge } from '../state/gameState';
 import { BRONZE, BRONZE_LIT, BRONZE_SHADE, LEATHER, LINE, LINEN, LINEN_SHADE, SKIN, WOOD, darker, dome, lighter, shaded } from '../hero/look';
@@ -10,10 +11,10 @@ export interface NpcSprite {
   y: number;
   container: Container;
   setBadge: (badge: NpcQuestBadge) => void;
-  update: (time: number, nearPlayer: boolean) => void;
+  update: (time: number, nearPlayer: boolean, playerX?: number, playerY?: number) => void;
 }
 
-function makeNameLabel(name: string, role: string): Container {
+function makeNameLabel(name: string, role: string, lift = 0): Container {
   const wrap = new Container();
   const title = new Text({
     text: name,
@@ -27,7 +28,7 @@ function makeNameLabel(name: string, role: string): Container {
     })
   });
   title.anchor.set(0.5, 1);
-  title.y = -21;
+  title.y = -21 - lift;
 
   const sub = new Text({
     text: role,
@@ -41,7 +42,7 @@ function makeNameLabel(name: string, role: string): Container {
     })
   });
   sub.anchor.set(0.5, 1);
-  sub.y = -11;
+  sub.y = -11 - lift;
 
   wrap.addChild(title, sub);
   return wrap;
@@ -106,21 +107,61 @@ function drawNpcBody(look: NpcDef['look']): Container {
   return body;
 }
 
-export function createNpcSprite(npcId: string, x: number, y: number): NpcSprite {
+export function createNpcSprite(npcId: string, x: number, y: number, viewMode?: string): NpcSprite {
   const def = NPCS[npcId];
+  const frames = getNpcFrames(npcId);
+  const side = viewMode === 'side-view';
+  const feetY = frames ? (side ? 16 : 12) : 0; // pieds sous le centre de la boite
+  // le sprite (~46 px) est plus haut que le vectoriel ; en vue de cote (camera zoomee) etiquette reduite
+  const sideLabel = frames !== null && side;
+  const lift = frames && !side ? 29 : 0;
+  const badgeBase = sideLabel ? -62 : -43 - lift;
   const container = new Container();
   container.position.set(x, y);
 
-  const shadow = new Graphics().ellipse(3, 4, 12, 9).fill({ color: COLORS.shadow, alpha: 0.24 });
+  const shadow = frames
+    ? new Graphics().ellipse(0, feetY - 1, 12, 4).fill({ color: COLORS.shadow, alpha: 0.3 })
+    : new Graphics().ellipse(3, 4, 12, 9).fill({ color: COLORS.shadow, alpha: 0.24 });
   const talkRing = new Graphics();
-  talkRing.circle(0, 0, 20).stroke({ width: 1.6, color: COLORS.gold, alpha: 0.7 });
+  if (frames) {
+    // anneau de dialogue au sol, autour des pieds
+    talkRing.ellipse(0, 0, 19, 7).stroke({ width: 1.6, color: COLORS.gold, alpha: 0.8 });
+    talkRing.y = feetY - 1;
+  } else {
+    talkRing.circle(0, 0, 20).stroke({ width: 1.6, color: COLORS.gold, alpha: 0.7 });
+  }
   talkRing.visible = false;
 
-  const body = drawNpcBody(def.look);
-  const label = makeNameLabel(def.name, def.role);
+  let body: Container;
+  let pix: Sprite | null = null;
+  let halo: Graphics | null = null;
+  if (frames) {
+    body = new Container();
+    pix = new Sprite(frames[0]);
+    pix.anchor.set(0.5, 1);
+    pix.y = feetY;
+    if (def.look === 'prometheus') {
+      // halo doux de l'echo (derriere le sprite)
+      halo = new Graphics()
+        .circle(0, 0, 26).fill({ color: COLORS.gold, alpha: 0.14 })
+        .circle(0, 0, 17).fill({ color: 0xf97316, alpha: 0.16 });
+      halo.y = feetY - 22;
+      body.addChild(halo);
+    }
+    body.addChild(pix);
+  } else {
+    body = drawNpcBody(def.look);
+  }
+  let curDir = -1;
+  const label = makeNameLabel(def.name, def.role, lift);
+  if (sideLabel) {
+    label.scale.set(0.6);
+    label.y = -28;
+  }
 
   const badgeWrap = new Container();
-  badgeWrap.y = -42;
+  badgeWrap.y = badgeBase;
+  if (sideLabel) badgeWrap.scale.set(0.7);
   const badgeBg = new Graphics();
   const badgeText = new Text({
     text: '!',
@@ -169,14 +210,41 @@ export function createNpcSprite(npcId: string, x: number, y: number): NpcSprite 
         badgeBg.circle(0, 0, 9).fill({ color: COLORS.ink, alpha: 0.65 }).stroke({ width: 1, color: COLORS.marbleShade });
       }
     },
-    update: (time, nearPlayer) => {
-      const breath = Math.sin(time * 2.6 + x * 0.05);
-      body.scale.set(1 + breath * 0.025);
-      if (def.look === 'prometheus') {
-        body.alpha = 0.82 + Math.sin(time * 4.5) * 0.14;
-        body.y = Math.sin(time * 3) * 3;
+    update: (time, nearPlayer, playerX, playerY) => {
+      if (pix && frames) {
+        // ordre des cases : 0 S, 1 SO, 2 O, 3 NO, 4 N, 5 NE, 6 E, 7 SE
+        let dir = 0;
+        const dx = (playerX ?? x) - x;
+        const dy = (playerY ?? y) - y;
+        if (side) {
+          dir = playerX === undefined ? (curDir >= 0 ? curDir : 6) : dx < 0 ? 2 : 6;
+        } else if (playerX !== undefined && (nearPlayer || Math.hypot(dx, dy) < 110)) {
+          const a = Math.atan2(dx, dy); // 0 = vers le bas, + = vers la droite
+          const idx = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; // 0 S, 1 SE, 2 E, 3 NE, 4 N, 5 NO, 6 O, 7 SO
+          dir = [0, 7, 6, 5, 4, 3, 2, 1][idx];
+        }
+        if (dir !== curDir) {
+          curDir = dir;
+          pix.texture = frames[dir];
+        }
+        // respiration : 1 px de rebond lent, sans flou
+        body.y = Math.sin(time * 1.8 + x * 0.05) > 0.4 ? -1 : 0;
+        if (def.look === 'prometheus') {
+          pix.alpha = 0.84 + Math.sin(time * 4.5) * 0.12;
+          if (halo) {
+            halo.alpha = 0.7 + Math.sin(time * 2.2) * 0.3;
+            halo.scale.set(1 + Math.sin(time * 2.2) * 0.06);
+          }
+        }
+      } else {
+        const breath = Math.sin(time * 2.6 + x * 0.05);
+        body.scale.set(1 + breath * 0.025);
+        if (def.look === 'prometheus') {
+          body.alpha = 0.82 + Math.sin(time * 4.5) * 0.14;
+          body.y = Math.sin(time * 3) * 3;
+        }
       }
-      badgeWrap.y = -43 + Math.sin(time * 4.2) * 3.5;
+      badgeWrap.y = badgeBase + Math.sin(time * 4.2) * (sideLabel ? 2 : 3.5);
       talkRing.visible = nearPlayer;
       if (nearPlayer) talkRing.scale.set(1 + Math.sin(time * 5) * 0.08);
     }
