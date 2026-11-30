@@ -7,14 +7,16 @@
     "packages/*"
   ],
   "scripts": {
-    "predev": "npm run build -w @greek-myth/shared",
+    "predev": "npm run build -w @greek-myth/shared && npm run db:synchroniser -w @greek-myth/server -- --fichier",
     "dev": "concurrently -n \"SERVER,CLIENT\" -c \"cyan,magenta\" \"npm run dev -w @greek-myth/server\" \"npm run dev -w @greek-myth/client\"",
     "dev:client": "npm run dev -w @greek-myth/client",
     "dev:server": "npm run dev -w @greek-myth/server",
-    "build": "npm run build -w @greek-myth/shared && npm run build -w @greek-myth/server && npm run build -w @greek-myth/client",
+    "build": "npm run build -w @greek-myth/shared && npm run db:synchroniser -w @greek-myth/server -- --fichier && npm run build -w @greek-myth/server && npm run build -w @greek-myth/client",
     "db:verifier": "npm run db:verifier -w @greek-myth/server",
     "admin:bannir": "npm run admin:bannir -w @greek-myth/server --",
-    "admin:journal": "npm run admin:journal -w @greek-myth/server --"
+    "admin:journal": "npm run admin:journal -w @greek-myth/server --",
+    "db:synchroniser": "npm run db:synchroniser -w @greek-myth/server --",
+    "db:verifier-referentiels": "npm run db:verifier-referentiels -w @greek-myth/server"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",

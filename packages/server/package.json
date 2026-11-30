@@ -9,7 +9,9 @@
     "start": "node dist/index.js",
     "db:verifier": "tsx src/db/verifier.ts",
     "admin:bannir": "tsx src/admin/bannir.ts",
-    "admin:journal": "tsx src/admin/journal.ts"
+    "admin:journal": "tsx src/admin/journal.ts",
+    "db:synchroniser": "tsx scripts/synchroniser.ts",
+    "db:verifier-referentiels": "tsx scripts/synchroniser.ts --verifier"
   },
   "dependencies": {
     "@greek-myth/shared": "*",

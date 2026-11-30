@@ -13,13 +13,13 @@
 --   - relations amis / chaînes de quêtes (ex-Neo4j) -> requêtes récursives
 --   - journal des événements (ex-Elasticsearch)     -> table journal_evenement
 --
--- Ordre d'exécution : schema.sql -> seed.sql -> demo.sql (optionnel)
+-- Ordre d'exécution : schema.sql -> referentiels.sql -> seed.sql -> demo.sql (optionnel) -> 05_roles.sh
 -- =====================================================================
 
 BEGIN;
 
 -- ---------------------------------------------------------------------
--- 1. Référentiels du jeu (remplis par seed.sql, rarement modifiés)
+-- 1. Référentiels du jeu (remplis par referentiels.sql, généré depuis le client, et seed.sql)
 -- ---------------------------------------------------------------------
 
 -- Les codes (classe.code, zone.code, objet.code, quete.id) sont les MÊMES
