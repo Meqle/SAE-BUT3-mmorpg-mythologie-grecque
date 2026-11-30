@@ -24,3 +24,15 @@ jobs:
 
       - name: Check Types & Build
         run: npm run build
+
+      # La base doit connaître tous les objets, zones et quêtes du jeu.
+      # npm run build régénère packages/server/src/db/referentiels.sql : s'il a changé,
+      # c'est qu'il n'a pas été committé avec la modification du jeu.
+      - name: Check DB referentials match game data
+        run: |
+          if ! git diff --quiet -- packages/server/src/db/referentiels.sql; then
+            echo "::error::referentiels.sql n'est pas à jour. Lancez npm run dev ou npm run build, puis committez packages/server/src/db/referentiels.sql."
+            git diff --stat -- packages/server/src/db/referentiels.sql
+            exit 1
+          fi
+          echo "referentiels.sql est à jour avec le contenu du jeu."

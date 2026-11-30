@@ -14,10 +14,11 @@ PostgreSQL reprend aussi ce qui était prévu dans d'autres bases, pour éviter 
 | Fichier | Rôle |
 |---|---|
 | `schema.sql` | Crée les 21 tables, leurs contraintes, les triggers et la fonction d'échange |
-| `seed.sql` | Remplit les référentiels **avec les identifiants du client** : 36 objets, 4 classes, 6 divinités, 15 zones (9 du jeu + 6 de fin de jeu), 6 boss divins, 12 quêtes et leurs prérequis |
+| `referentiels.sql` | **Généré** depuis le code du jeu (`npm run db:synchroniser`) : objets, classes, zones du jeu, quêtes et prérequis. Ne pas modifier à la main |
+| `seed.sql` | Ce qui n'existe que dans la base : 6 divinités, 6 zones de fin de jeu, 6 boss divins et leurs phases |
 | `demo.sql` | Données fictives : 3 joueurs, un échange prêt à tester, une guilde, des amitiés, des quêtes en cours, un extrait de journal |
 | `exemples.sql` | Requêtes à montrer : récursives, JSONB, détection de force brute, preuve d'utilisation de l'index GIN |
-| `roles.sql` + `04_roles.sh` | Rôles limités : le serveur ne peut ni supprimer une table, ni modifier les objets, ni effacer le journal |
+| `roles.sql` + `05_roles.sh` | Rôles limités : le serveur ne peut ni supprimer une table, ni modifier les objets, ni effacer le journal |
 | `performances.sql` | Mesures `EXPLAIN ANALYZE` sur 500 000 événements, avec et sans index |
 | `sauvegarde.sh` | Sauvegarde automatique quotidienne (service `sauvegarde` de docker-compose) |
 
@@ -30,7 +31,7 @@ cp .env.example .env        # puis changer le mot de passe
 docker compose up -d postgres
 ```
 
-Au **premier** démarrage, Docker exécute automatiquement `schema.sql`, `seed.sql`, `demo.sql` puis `04_roles.sh`.
+Au **premier** démarrage, Docker exécute automatiquement `schema.sql`, `referentiels.sql`, `seed.sql`, `demo.sql` puis `05_roles.sh`.
 Ces scripts ne sont pas rejoués ensuite. Pour repartir de zéro après une modification :
 
 ```bash
@@ -56,8 +57,39 @@ Les codes de la base sont ceux de `packages/client/src/game/data` :
 | `ITEMS` (`epee_bronze`…) | `objet.code` |
 | `QUESTS` (`mq_1_etincelle`…) | `quete.id` |
 
-**Si le client ajoute un objet, une zone ou une quête, il faut l'ajouter dans `seed.sql`**,
-sinon la sauvegarde d'un joueur qui la possède est refusée (« Objet inconnu : … »).
+### Synchronisation automatique avec le jeu
+
+Les objets, zones, quêtes et classes ne sont **pas recopiés à la main** : `referentiels.sql` est
+**généré** à partir des fichiers du client (`items.ts`, `zones.ts`, `story.ts`, `classes.ts`).
+Il n'y a qu'une seule source de vérité : le code du jeu.
+
+**Le fichier se régénère tout seul** à chaque `npm run dev` et `npm run build` : quand on modifie
+`items.ts`, `referentiels.sql` change en même temps et apparaît dans `git status` ; il suffit de le
+committer avec le reste.
+
+```bash
+npm run db:synchroniser              # met aussi à jour une base DÉJÀ lancée (ton PC, la VM)
+npm run db:synchroniser -- --fichier # régénère seulement le fichier (fait automatiquement par dev/build)
+npm run db:verifier-referentiels     # vérifie que le fichier est à jour
+```
+
+Exemple de sortie quand un intérieur passe en vue de côté :
+
+```
+Zones :
+  ~ taverne_interieur : mode_vue "top-down" → "side-view"
+✅ Base mise à jour.
+```
+
+- Le SQL généré est **idempotent** (`INSERT … ON CONFLICT DO UPDATE`) : il ajoute et met à jour,
+  il ne supprime jamais. Un objet retiré du jeu reste en base (des joueurs peuvent encore le posséder)
+  et la commande le signale (`?`).
+- La mise à jour se fait avec le **propriétaire** de la base : le rôle du serveur (`mythologia_app`)
+  n'a volontairement pas le droit de modifier les objets, zones et quêtes.
+- **La CI vérifie** que `referentiels.sql` committé correspond au jeu : si quelqu'un modifie un objet
+  sans committer le fichier régénéré, la CI de sa PR échoue et lui indique quoi faire.
+- Une base déjà lancée n'est **pas** modifiée automatiquement (le serveur n'a pas ce droit) :
+  `npm run db:synchroniser`, ou `docker compose down -v` pour tout recréer.
 
 ## La sauvegarde d'un personnage (rangement hybride)
 

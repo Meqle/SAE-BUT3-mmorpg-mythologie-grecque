@@ -15,8 +15,8 @@
 -- Intérêt : si un jour le serveur a une faille (injection SQL, bug), les
 -- dégâts sont limités à ce que mythologia_app a le droit de faire.
 --
--- Exécuté automatiquement par Docker au premier démarrage (04_roles.sh),
--- après schema.sql, seed.sql et demo.sql. Variables psql attendues :
+-- Exécuté automatiquement par Docker au premier démarrage (05_roles.sh),
+-- après schema.sql, referentiels.sql, seed.sql et demo.sql. Variables psql attendues :
 --   app_password, lecture_password
 -- =====================================================================
 
