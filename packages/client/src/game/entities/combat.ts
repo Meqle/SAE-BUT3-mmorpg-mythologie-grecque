@@ -1,4 +1,5 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { brazierTexture, mythosReady } from '../assets/mythos';
 import type { ZoneInteractable } from '../data/zones';
 import { COLORS } from '../scenes/palette';
 import { BRONZE, BRONZE_LIT, BRONZE_SHADE, LINE, WOOD, shaded } from '../hero/look';
@@ -320,7 +321,9 @@ export interface InteractableSprite {
   update: (time: number, done: boolean, nearPlayer: boolean, sealed?: boolean) => void;
 }
 
-export function createInteractableSprite(def: ZoneInteractable): InteractableSprite {
+export function createInteractableSprite(def: ZoneInteractable, viewMode?: string): InteractableSprite {
+  // etabli en vue de cote : le dessin vectoriel de dessus jure avec le decor, on ne garde que l'invite
+  const flatBench = def.kind === 'workbench' && viewMode === 'side-view';
   const container = new Container();
   container.position.set(def.x, def.y);
 
@@ -341,7 +344,12 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
   label.anchor.set(0.5, 1);
   label.y = -24;
 
-  if (def.kind === 'brasero') {
+  // brasero en pixel art (zones pixelArt) : autel de pierre, pose par le bas, eteint puis allume
+  const altar = def.kind === 'brasero' && def.altar && mythosReady() ? new Sprite(brazierTexture(false)) : null;
+  if (altar) {
+    altar.anchor.set(0.5, 1);
+    label.y = -72;
+  } else if (def.kind === 'brasero') {
     base.circle(0, 0, 19).fill(shaded(BRONZE_LIT, BRONZE_SHADE)).stroke({ ...LINE, width: 1.8 });
     base.circle(0, 0, 12).fill({ color: 0x3b1f14 });
     label.y = -26;
@@ -359,9 +367,11 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
     base.rect(-3, -4, 6, 7).fill(COLORS.gold).stroke({ ...LINE, width: 0.7 });
     label.y = -18;
   } else if (def.kind === 'workbench') {
-    base.circle(0, 0, 14).fill(shaded(COLORS.bronze, BRONZE_SHADE)).stroke({ ...LINE, width: 1.6 });
-    base.circle(0, 0, 8).fill({ color: COLORS.gold, alpha: 0.75 });
-    label.y = -22;
+    if (!flatBench) {
+      base.circle(0, 0, 14).fill(shaded(COLORS.bronze, BRONZE_SHADE)).stroke({ ...LINE, width: 1.6 });
+      base.circle(0, 0, 8).fill({ color: COLORS.gold, alpha: 0.75 });
+    }
+    label.y = flatBench ? -40 : -22;
   } else if (def.kind === 'stele' || def.kind === 'trial_stele') {
     const h = def.kind === 'trial_stele' ? 38 : 34;
     base.roundRect(-10, -h, 20, h, 3).fill(shaded(COLORS.marbleLit, COLORS.marbleShade)).stroke({ ...LINE, width: 1.6 });
@@ -371,6 +381,7 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
   }
 
   container.addChild(ring, base, glow, label);
+  if (altar) container.addChildAt(altar, 1);
 
   return {
     def,
@@ -390,8 +401,21 @@ export function createInteractableSprite(def: ZoneInteractable): InteractableSpr
       container.visible = true;
       glow.clear();
       ring.clear();
+      if (flatBench) {
+        label.visible = false; // l'invite du bas (« E ... ») suffit, l'etiquette masquerait le nom du heros
+        return;
+      }
 
-      if (def.kind === 'brasero') {
+      if (altar) {
+        altar.texture = brazierTexture(done);
+        const flicker = Math.sin(time * 9) * 0.5 + Math.sin(time * 23) * 0.5;
+        if (done) {
+          glow.circle(0, -48, 20 + flicker * 3).fill({ color: 0xf97316, alpha: 0.16 });
+          glow.circle(0, -48, 9 + flicker * 2).fill({ color: 0xfef08a, alpha: 0.18 });
+        } else {
+          glow.circle(0, -42, 5 + flicker).fill({ color: 0xb45309, alpha: 0.25 });
+        }
+      } else if (def.kind === 'brasero') {
         const flameR = done ? 11 + Math.sin(time * 9) * 2.5 : 5 + Math.sin(time * 4) * 1.2;
         glow.circle(0, 0, flameR * 1.9).fill({ color: 0xf97316, alpha: done ? 0.34 : 0.14 });
         glow.circle(0, 0, flameR).fill({ color: done ? 0xf97316 : 0xb45309, alpha: 0.9 });

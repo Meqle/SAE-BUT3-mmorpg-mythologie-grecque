@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container } from 'pixi.js';
-import { GODS_LORE, ServerInfo, ViewMode } from '@greek-myth/shared';
+import { GODS_LORE, PLAYER_HALF, ServerInfo, ViewMode } from '@greek-myth/shared';
 import { placeLayer, View, viewAround } from '../../game/camera';
 import { DIVINE_SKILLS, HERO_CLASSES } from '../../game/data/classes';
 import { ITEMS, RARITY_HEX, RARITY_LABEL } from '../../game/data/items';
@@ -11,12 +11,15 @@ import { stepZoneMovement, ZoneDefinition, ZoneId, zonePortalAt, ZONES } from '.
 import { sound } from '../../game/audio';
 import { createDust } from '../../game/effects';
 import { createCombatFxLayer, createInteractableSprite, InteractableSprite } from '../../game/entities/combat';
-import { createEnemyEntity, ENEMY_ARCHETYPES, EnemyEntity, redrawEnemyHp, updateEnemyVisual } from '../../game/entities/enemies';
+import { createEnemyEntity, ENEMY_ARCHETYPES, EnemyEntity, redrawEnemyHp, startEnemyDeath, updateEnemyDeath, updateEnemyVisual } from '../../game/entities/enemies';
 import { createNpcSprite, NpcSprite } from '../../game/entities/npcs';
 import { createKeyboard } from '../../game/input';
 import { connect } from '../../game/network';
 import { createHero, hexColor, HeroSprite, stackLabels } from '../../game/players';
 import { createZoneScene, Scene } from '../../game/scenes';
+import { loadMythos } from '../../game/assets/mythos';
+import { ALTAR, FOUNTAIN } from '../../game/data/agoraLayout';
+import { debugHeroAnim, HERO_FEET_OFFSET } from '../../game/hero/abovePixel';
 import { COLORS, css } from '../../game/scenes/palette';
 import { GameSettings, loadSettings, saveSettings } from '../../game/settings';
 import {
@@ -201,10 +204,13 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         resizeTo: window,
         backgroundColor: COLORS.sea,
         antialias: true,
+        roundPixels: true,
         preference: 'webgl',
         autoDensity: true,
         resolution: window.devicePixelRatio || 1
       });
+      // sprites pixel art (decor de l'Agora, heros) : charges avant de creer la scene et les heros
+      await loadMythos();
       if (cleanedUp || !containerRef.current) {
         app.destroy(true, { children: true });
         return;
@@ -213,13 +219,17 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       containerRef.current.appendChild(app.canvas);
 
       const actors = new Container();
-      const interactLayer = new Container();
-      const npcLayer = new Container();
-      const enemyLayer = new Container();
-      const playerLayer = new Container();
+      // PNJ, ennemis, joueurs et decor "debout" de la scene partagent une couche triee par y (pied) :
+      // on passe derriere une maison quand on est au-dessus de sa base, devant quand on est en dessous
+      const depthLayer = new Container();
+      depthLayer.sortableChildren = true;
+      const interactLayer = depthLayer;
+      const npcLayer = depthLayer;
+      const enemyLayer = depthLayer;
+      const playerLayer = depthLayer;
       const dust = createDust();
       const fx = createCombatFxLayer();
-      actors.addChild(interactLayer, npcLayer, enemyLayer, playerLayer, dust.graphics, fx.container);
+      actors.addChild(depthLayer, dust.graphics, fx.container);
 
       const hero = createHero(stateRef.current.heroName, hexColor(godLore.color), true, stateRef.current.heroClass);
       playerLayer.addChild(hero.container);
@@ -248,6 +258,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       let iFrames = 0;
       let portalLockTimer = 0;
       let previousJump = false;
+      let previousUp = false;
+      let previousDown = false;
+      let stairRequest = false; // touche E au pied / en haut de l'escalier (comme l'invite « E ↑ Monter »)
       let comboCount = 0;
       let hasteTimer = 0;
       let cameraShake = 0;
@@ -279,26 +292,30 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           app?.stage.removeChildren();
           scene.back.destroy({ children: true });
           scene.front.destroy({ children: true });
+          scene.depth?.forEach((c) => c.destroy({ children: true }));
+          scene.destroy?.();
         }
 
-        npcLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-        interactLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-        enemyLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+        npcs.forEach((n) => n.container.destroy({ children: true }));
+        interactables.forEach((i) => i.container.destroy({ children: true }));
+        enemies.forEach((e) => e.container.destroy({ children: true }));
         dust.clear();
         fx.clear();
 
         scene = createZoneScene(zone);
         app?.stage.addChild(scene.back, actors, scene.front);
+        if (scene.depth?.length) depthLayer.addChild(...scene.depth);
 
         npcs = zone.npcs.map((n) => {
-          const sprite = createNpcSprite(n.npcId, n.x, n.y);
+          const sprite = createNpcSprite(n.npcId, n.x, n.y, zone.viewMode);
           npcLayer.addChild(sprite.container);
           return sprite;
         });
         refreshNpcBadges();
 
         interactables = zone.interactables.map((inter) => {
-          const sprite = createInteractableSprite(inter);
+          const sprite = createInteractableSprite(inter, zone.viewMode);
+          sprite.container.zIndex = inter.y;
           interactLayer.addChild(sprite.container);
           return sprite;
         });
@@ -348,7 +365,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         if (enemy.hp <= 0) {
           enemy.alive = false;
           enemy.respawnTimer = enemy.respawnSeconds;
-          enemy.container.visible = false;
+          if (!startEnemyDeath(enemy, performance.now() / 1000)) enemy.container.visible = false;
           const arch = ENEMY_ARCHETYPES[enemy.type];
           dust.burst(enemy.x, enemy.y);
 
@@ -806,7 +823,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
       const performInteract = () => {
         const nearest = findNearestInteraction();
-        if (!nearest) return;
+        if (!nearest) {
+          if (ZONES[stateRef.current.zoneId]?.stairs) stairRequest = true;
+          return;
+        }
 
         if (nearest.kind === 'npc') {
           setDialogue(resolveNpcDialogue(stateRef.current, nearest.npcId));
@@ -920,6 +940,17 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       app.canvas.addEventListener('contextmenu', onContextMenu);
 
       loadZone(stateRef.current.zoneId);
+      // outil de dev (captures automatiques) : teleporter le joueur
+      if (import.meta.env.DEV) {
+        (window as unknown as { __teleport?: (x: number, y: number) => void }).__teleport = (x, y) => {
+          player.x = x;
+          player.y = y;
+          lastView = null;
+        };
+        (window as unknown as { __zone?: (id: ZoneId) => void }).__zone = (id) => loadZone(id);
+        (window as unknown as { __pos?: () => { x: number; y: number } }).__pos = () => ({ x: player.x, y: player.y });
+        (window as unknown as { __anim?: () => string }).__anim = () => debugHeroAnim;
+      }
 
       const syncOthers = (mode: ViewMode, time: number) => {
         const myId = connection.getPlayerId();
@@ -1044,6 +1075,34 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           jumpStarted
         }, zone, dt, speedMult);
 
+        // escalier "touche haut" (interieurs en vue de cote) : au pied on monte, en haut on descend
+        const upNow = keyboard.isUp();
+        const downNow = keyboard.isDown();
+        if (zone.stairs && mode === 'side-view' && player.isGrounded) {
+          const st = zone.stairs;
+          const feet = player.y + PLAYER_HALF;
+          let moved = false;
+          if (((upNow && !previousUp) || stairRequest) && Math.abs(feet - st.groundY) < 3 && player.x >= st.bottomX) {
+            player.x = st.arriveUpX;
+            player.y = st.upperY - PLAYER_HALF;
+            moved = true;
+          } else if (((downNow && !previousDown) || stairRequest) && Math.abs(feet - st.upperY) < 3 && player.x >= st.topX) {
+            player.x = st.arriveDownX;
+            player.y = st.groundY - PLAYER_HALF;
+            moved = true;
+          }
+          if (moved) {
+            player.vx = 0;
+            player.vy = 0;
+            facingDir = -1;
+            lastView = null;
+            sound.playPortal();
+          }
+        }
+        previousUp = upNow;
+        previousDown = downNow;
+        stairRequest = false;
+
         // Attaque geree par Clic gauche ou touche configuree
         if (mode === 'side-view' && ((jumpStarted && wasGrounded) || (!wasGrounded && player.isGrounded))) {
           dust.burst(player.x, player.y + 16);
@@ -1074,6 +1133,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         for (const enemy of enemies) {
           const arch = ENEMY_ARCHETYPES[enemy.type];
           if (!enemy.alive) {
+            updateEnemyDeath(enemy, time);
             enemy.respawnTimer -= dt;
             if (enemy.respawnTimer <= 0) {
               enemy.alive = true;
@@ -1458,7 +1518,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         // 8. PNJ & Objets
         for (const npc of npcs) {
           const near = Math.hypot(npc.x - player.x, npc.y - player.y) < 66;
-          npc.update(time, near);
+          npc.update(time, near, player.x, player.y);
         }
         for (const inter of interactables) {
           const done = inter.def.kind === 'trial_stele'
@@ -1500,6 +1560,22 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         hero.animate(moving, airborne, time);
         hero.container.position.set(player.x, player.y);
         syncOthers(mode, time);
+        // etiquette du heros remontee au-dessus de celle d'un PNJ tout proche (sinon les noms se chevauchent)
+        {
+          let lift = 0;
+          for (const npc of npcs) {
+            if (Math.abs(npc.x - player.x) < 70 && Math.abs(npc.y - player.y) < 40) {
+              lift = mode === 'side-view' ? 14 : 26;
+              break;
+            }
+          }
+          if (lift) hero.label.position.y = hero.labelY - lift;
+        }
+        // tri en profondeur : zIndex = y du pied
+        hero.container.zIndex = player.y + HERO_FEET_OFFSET;
+        for (const other of others.values()) other.container.zIndex = other.container.y + HERO_FEET_OFFSET;
+        for (const npc of npcs) npc.container.zIndex = npc.container.y + HERO_FEET_OFFSET;
+        for (const enemy of enemies) enemy.container.zIndex = enemy.container.y + HERO_FEET_OFFSET;
         if (moving && !airborne) dust.trail(player.x, mode === 'top-down' ? player.y + 8 : player.y + 16);
         const pickedLoot = fx.collectNearbyLoot(player.x, player.y, 44);
         if (pickedLoot.length > 0) {
@@ -1526,15 +1602,19 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           { width: zone.width, height: zone.height, solids: [], portals: [] },
           window.innerWidth,
           window.innerHeight,
-          zone.cameraMargin
+          zone.cameraMargin,
+          zone.pixelArt,
+          zone.viewHeight
         );
+        // outil de dev : camera collee au joueur (captures d'animation)
+        if (import.meta.env.DEV && (window as unknown as { __camSnap?: boolean }).__camSnap) lastView = null;
         lastView = lastView
           ? { ...target, x: lastView.x + (target.x - lastView.x) * 0.12, y: lastView.y + (target.y - lastView.y) * 0.12 }
           : target;
         // Regen douce pres de la fontaine de Cassandre ou du brasero dans la cite
         if (zone.id === 'agora' && stateRef.current.hp < stats.maxHp) {
-          const nearFountain = Math.hypot(player.x - 634, player.y - 984) < 110;
-          const nearBrazier = Math.hypot(player.x - 1080, player.y - 660) < 105;
+          const nearFountain = Math.hypot(player.x - FOUNTAIN.x, player.y - FOUNTAIN.y) < 110;
+          const nearBrazier = Math.hypot(player.x - ALTAR.x, player.y - ALTAR.y) < 105;
           if (nearFountain || nearBrazier) {
             regenTimer += dt;
             if (regenTimer >= 1) {
@@ -1544,6 +1624,12 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
               syncUi(false);
             }
           }
+        }
+        // outil de dev : vue d'ensemble de toute la zone (captures)
+        const overview = import.meta.env.DEV && (window as unknown as { __overview?: boolean }).__overview;
+        if (overview) {
+          const z = Math.min(window.innerWidth / (zone.width + 80), window.innerHeight / (zone.height + 80));
+          lastView = { x: -40, y: -40, zoom: z, width: window.innerWidth / z, height: window.innerHeight / z };
         }
         const shakenView: View = cameraShake > 0.2
           ? { ...lastView, x: lastView.x + (Math.random() - 0.5) * cameraShake, y: lastView.y + (Math.random() - 0.5) * cameraShake }
@@ -1560,7 +1646,14 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           setDashCd(dashCooldown > 0.05 ? dashCooldown : 0);
 
           const nearest = findNearestInteraction();
-          setInteractPrompt(nearest ? nearest.label : null);
+          // escalier : invite « Monter / Descendre » quand on est au pied de la marche
+          let stairHint: string | null = null;
+          if (zone.stairs && zone.viewMode === 'side-view' && player.isGrounded) {
+            const feetY = player.y + PLAYER_HALF;
+            if (Math.abs(feetY - zone.stairs.groundY) < 3 && player.x >= zone.stairs.bottomX) stairHint = '↑ Monter';
+            else if (Math.abs(feetY - zone.stairs.upperY) < 3 && player.x >= zone.stairs.topX) stairHint = '↓ Descendre';
+          }
+          setInteractPrompt(nearest ? nearest.label : stairHint);
 
           const engageDist = zone.id === 'rivage' ? 680 : 460;
           const boss = enemies.find(

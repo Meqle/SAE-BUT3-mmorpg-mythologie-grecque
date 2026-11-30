@@ -10,6 +10,10 @@ export interface Scene {
   back: Container;
   front: Container;
   update: (view: View, time: number) => void;
+  // objets de decor tries par y avec les acteurs (zIndex = pied) ; places dans la couche des acteurs
+  depth?: Container[];
+  // liberation des ressources propres a la scene (textures generees)
+  destroy?: () => void;
 }
 
 export function createScene(mode: ViewMode): Scene {

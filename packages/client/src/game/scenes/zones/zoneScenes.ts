@@ -2,6 +2,9 @@ import { AlphaFilter, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import type { ZoneDefinition, ZonePortal, ZoneSolid } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
+import { mythosReady } from '../../assets/mythos';
+import { createAgoraPixelScene } from './agoraPixel';
+import { createInterieurCoteScene } from './interieurCote';
 import { COLORS, mix } from '../palette';
 import { drawMeander, drawLaurel } from '../shapes';
 import { createSideView } from '../sideView';
@@ -1203,11 +1206,14 @@ function createInteriorScene(zone: ZoneDefinition): Scene {
 }
 
 export function createZoneScene(zone: ZoneDefinition): Scene {
-  if (zone.id === 'agora') return createAgoraScene(zone);
+  if (zone.id === 'agora') return mythosReady() ? createAgoraPixelScene(zone) : createAgoraScene(zone);
   if (zone.id === 'plaines') return createPlainesScene(zone);
   if (zone.id === 'sanctuaire') return createSanctuaireScene(zone);
   if (zone.id === 'labyrinthe') return createLabyrintheScene(zone);
   if (zone.id === 'marecages') return createMarecagesScene(zone);
+  if (zone.id === 'taverne_interieur' && mythosReady()) return createInterieurCoteScene('taverne');
+  if (zone.id === 'forge_interieur' && mythosReady()) return createInterieurCoteScene('forge');
+  if (zone.id === 'apothicairerie_interieur' && mythosReady()) return createInterieurCoteScene('infirmerie');
   if (zone.id === 'taverne_interieur' || zone.id === 'forge_interieur' || zone.id === 'apothicairerie_interieur') return createInteriorScene(zone);
   return createRivageScene(zone);
 }

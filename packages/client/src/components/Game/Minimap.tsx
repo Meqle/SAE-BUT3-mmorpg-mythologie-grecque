@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { drawAgoraGroundMap } from './agoraMap';
 import type { ZoneDefinition } from '../../game/data/zones';
 import { COLORS, css } from '../../game/scenes/palette';
 
@@ -36,26 +37,7 @@ export function Minimap({ zone, markers, onOpenWorldMap }: MinimapProps) {
 
     // 1. Fond terrain specifique a chaque zone
     if (zone.id === 'agora') {
-      ctx.fillStyle = '#d9ccb2';
-      ctx.fillRect(0, 0, mapW, mapH);
-      // port mer Egee (sud-ouest)
-      ctx.fillStyle = '#2579a8';
-      ctx.fillRect(0, 780 * sy, 240 * sx, (zone.height - 780) * sy);
-      // jardin vert de Cassandre
-      ctx.fillStyle = '#7e8f4e';
-      ctx.fillRect(320 * sx, 840 * sy, 540 * sx, 460 * sy);
-      // avenues en marbre clair
-      ctx.fillStyle = '#f2eadc';
-      ctx.fillRect(990 * sx, 0, 180 * sx, mapH);
-      ctx.fillRect(0, 610 * sy, mapW, 160 * sy);
-      // place centrale circulaire
-      ctx.beginPath();
-      ctx.arc(1080 * sx, 660 * sy, 235 * sx, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8f2e6';
-      ctx.fill();
-      ctx.strokeStyle = '#c08a3e';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      drawAgoraGroundMap(ctx, sx, sy);
     } else if (zone.id === 'plaines') {
       ctx.fillStyle = '#d4c39d';
       ctx.fillRect(0, 0, mapW, mapH);

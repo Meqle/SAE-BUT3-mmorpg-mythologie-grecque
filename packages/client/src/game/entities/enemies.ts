@@ -1,4 +1,5 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { getEnemyFrames, HeroDir } from '../assets/mythos';
 import type { ViewMode } from '@greek-myth/shared';
 import type { EnemyType, ZoneEnemySpawn } from '../data/zones';
 import { BRONZE, BRONZE_LIT, BRONZE_SHADE, LINE, WOOD, dome, shaded } from '../hero/look';
@@ -217,6 +218,38 @@ export interface EnemyEntity {
   hpFill: Graphics;
   telegraph: Graphics;
   shieldRing: Graphics;
+  barY: number;
+  rig?: EnemyRig;
+}
+
+// --- ennemis en sprites pixel art (squelette, minotaure en vue de dessus) ---
+type SpriteKind = 'squelette' | 'minotaure';
+interface EnemyRig {
+  kind: SpriteKind;
+  sprite: Sprite;
+  flash: Sprite; // copie en addition : clignotement blanc quand l'ennemi est touche
+  dir: HeroDir;
+  attackStart: number;
+  deathStart: number;
+  prevState: EnemyEntity['state'];
+  hide: Container[]; // barre de vie, nom, telegraphe : caches pendant la mort
+}
+// pieds du sprite sous le centre de collision, et hauteur de la barre de vie
+const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24 };
+const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -42, minotaure: -88 };
+const SQ_WALK_FPS = 8;
+const SQ_ATK_FPS = 12;
+const SQ_DEATH_FPS = 8;
+const MI_WALK_FPS = 6;
+const MI_IDLE_FPS = 4;
+const MI_HIT_FPS = 8;
+const MI_DEATH_FPS = 7;
+
+const dirOf = (dx: number, dy: number): HeroDir => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'droite' : 'gauche') : dy > 0 ? 'bas' : 'haut');
+
+function spriteKind(type: EnemyType, mode: ViewMode): SpriteKind | null {
+  if (mode !== 'top-down' || !getEnemyFrames()) return null;
+  return type === 'squelette' || type === 'minotaure' ? type : null;
 }
 
 function drawEnemyVisual(type: EnemyType, mode: ViewMode): Container {
@@ -341,9 +374,29 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
   }
   shieldRing.visible = spawn.type === 'sentinelle_poseidon';
 
-  const body = drawEnemyVisual(spawn.type, mode);
+  const kind = spriteKind(spawn.type, mode);
+  let rigParts: { sprite: Sprite; flash: Sprite } | null = null;
+  let body: Container;
+  if (kind) {
+    const frames = getEnemyFrames()!;
+    const first = kind === 'squelette' ? frames.squelette.marche.bas[0] : frames.minotaure.repos[0];
+    const sprite = new Sprite(first);
+    sprite.anchor.set(0.5, 1);
+    sprite.y = RIG_FEET[kind];
+    const flash = new Sprite(first);
+    flash.anchor.set(0.5, 1);
+    flash.y = RIG_FEET[kind];
+    flash.blendMode = 'add';
+    flash.visible = false;
+    body = new Container();
+    body.addChild(sprite, flash);
+    rigParts = { sprite, flash };
+    shadow.clear().ellipse(1, RIG_FEET[kind] - 2, kind === 'minotaure' ? 34 : 13, kind === 'minotaure' ? 11 : 5).fill({ color: COLORS.shadow, alpha: 0.32 });
+  } else {
+    body = drawEnemyVisual(spawn.type, mode);
+  }
 
-  const barY = spawn.type === 'sentinelle_poseidon' ? -72 : -arch.radius - 15;
+  const barY = kind ? RIG_BAR_Y[kind] : spawn.type === 'sentinelle_poseidon' ? -72 : -arch.radius - 15;
   const barW = arch.isBoss ? 56 : 36;
   const hpBg = new Graphics()
     .roundRect(-barW / 2, barY, barW, 5, 2)
@@ -401,8 +454,12 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
     body,
     hpFill,
     telegraph,
-    shieldRing
+    shieldRing,
+    barY
   };
+  if (kind && rigParts) {
+    entity.rig = { kind, ...rigParts, dir: 'bas', attackStart: -1, deathStart: -1, prevState: 'patrol', hide: [hpBg, hpFill, label, telegraph] };
+  }
 
   redrawEnemyHp(entity);
   return entity;
@@ -410,7 +467,7 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
 
 export function redrawEnemyHp(enemy: EnemyEntity): void {
   const arch = ENEMY_ARCHETYPES[enemy.type];
-  const barY = enemy.type === 'sentinelle_poseidon' ? -72 : -arch.radius - 15;
+  const barY = enemy.barY;
   const barW = arch.isBoss ? 56 : 36;
   const ratio = Math.max(0, enemy.hp / enemy.maxHp);
   enemy.hpFill.clear();
@@ -427,7 +484,9 @@ export function updateEnemyVisual(enemy: EnemyEntity, time: number, mode: ViewMo
   enemy.container.position.set(enemy.x, enemy.y);
   const arch = ENEMY_ARCHETYPES[enemy.type];
 
-  if (arch.flying) {
+  if (enemy.rig) {
+    animateRig(enemy, enemy.rig, time);
+  } else if (arch.flying) {
     enemy.body.y = Math.sin(time * 6 + enemy.homeX) * 5;
   } else {
     const moving = Math.hypot(enemy.vx, enemy.vy) > 5;
@@ -438,7 +497,7 @@ export function updateEnemyVisual(enemy: EnemyEntity, time: number, mode: ViewMo
     enemy.body.scale.x = enemy.vx >= 0 ? 1 : -1;
   }
 
-  enemy.body.tint = enemy.hitFlash > 0 ? 0xffc7c7 : enemy.stunTimer > 0 ? 0x93c5fd : 0xffffff;
+  if (!enemy.rig) enemy.body.tint = enemy.hitFlash > 0 ? 0xffc7c7 : enemy.stunTimer > 0 ? 0x93c5fd : 0xffffff;
   enemy.shieldRing.visible = enemy.shielded;
   if (enemy.shielded) enemy.shieldRing.alpha = 0.6 + Math.sin(time * 4) * 0.25;
 
@@ -483,5 +542,75 @@ export function updateEnemyVisual(enemy: EnemyEntity, time: number, mode: ViewMo
     }
   } else {
     enemy.telegraph.visible = false;
+  }
+}
+
+// animation des ennemis en sprites : direction selon le deplacement, attaque pendant le coup
+function animateRig(enemy: EnemyEntity, rig: EnemyRig, time: number): void {
+  const frames = getEnemyFrames()!;
+  if (rig.deathStart >= 0) {
+    // revenu a la vie (reapparition) : on remet la barre et le nom
+    rig.deathStart = -1;
+    rig.hide.forEach((c) => (c.visible = true));
+    enemy.container.alpha = 1;
+  }
+  const moving = Math.hypot(enemy.vx, enemy.vy) > 5;
+  if (moving) rig.dir = dirOf(enemy.vx, enemy.vy);
+  if (enemy.state === 'windup' && rig.prevState !== 'windup') {
+    rig.attackStart = time;
+    rig.dir = dirOf(Math.cos(enemy.aimAngle), Math.sin(enemy.aimAngle));
+  }
+  rig.prevState = enemy.state;
+
+  let tex = rig.sprite.texture;
+  if (rig.kind === 'squelette') {
+    const f = Math.floor((time - rig.attackStart) * SQ_ATK_FPS);
+    if (rig.attackStart >= 0 && f < 4) tex = frames.squelette.attaque[rig.dir][f];
+    else {
+      rig.attackStart = -1;
+      tex = frames.squelette.marche[rig.dir][moving ? Math.floor(time * SQ_WALK_FPS) % 4 : 0];
+    }
+  } else {
+    // le minotaure frappe le sol vers le bas, quelle que soit sa direction
+    const f = Math.floor((time - rig.attackStart) * MI_HIT_FPS);
+    if (rig.attackStart >= 0 && f < frames.minotaure.frappe.length) tex = frames.minotaure.frappe[f];
+    else {
+      rig.attackStart = -1;
+      tex = moving ? frames.minotaure.marche[rig.dir][Math.floor(time * MI_WALK_FPS) % 4] : frames.minotaure.repos[Math.floor(time * MI_IDLE_FPS) % 4];
+    }
+  }
+  rig.sprite.texture = tex;
+  rig.sprite.tint = enemy.stunTimer > 0 ? 0x93c5fd : 0xffffff;
+  rig.flash.texture = tex;
+  rig.flash.visible = enemy.hitFlash > 0 && Math.floor(time * 20) % 2 === 0;
+}
+
+// mort jouee en sprite (puis derniere image, puis disparition) ; false = ennemi vectoriel, a cacher tout de suite
+export function startEnemyDeath(enemy: EnemyEntity, time: number): boolean {
+  const rig = enemy.rig;
+  if (!rig) return false;
+  rig.deathStart = time;
+  rig.flash.visible = false;
+  rig.hide.forEach((c) => (c.visible = false));
+  enemy.container.visible = true;
+  return true;
+}
+
+export function updateEnemyDeath(enemy: EnemyEntity, time: number): void {
+  const rig = enemy.rig;
+  if (!rig || rig.deathStart < 0) return;
+  const frames = getEnemyFrames()!;
+  const list = rig.kind === 'squelette' ? frames.squelette.mort : frames.minotaure.mort;
+  const fps = rig.kind === 'squelette' ? SQ_DEATH_FPS : MI_DEATH_FPS;
+  const t = time - rig.deathStart;
+  rig.sprite.texture = list[Math.min(list.length - 1, Math.floor(t * fps))];
+  rig.sprite.tint = 0xffffff;
+  enemy.container.position.set(enemy.x, enemy.y);
+  // derniere image gardee un moment, puis le corps s'efface
+  const hold = list.length / fps + 1.2;
+  enemy.container.alpha = t > hold ? Math.max(0, 1 - (t - hold) * 2) : 1;
+  if (t > hold + 0.5) {
+    enemy.container.visible = false;
+    enemy.container.alpha = 1;
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { drawAgoraGroundMap } from './agoraMap';
 import { Compass, Map, MapPin, Navigation, X } from 'lucide-react';
 import { NPCS } from '../../game/data/story';
 import { ZoneId, ZONES } from '../../game/data/zones';
@@ -64,22 +65,7 @@ export function WorldMapModal({
 
     // 1. Fond terrain detaille par zone
     if (zone.id === 'agora') {
-      ctx.fillStyle = '#d9ccb2';
-      ctx.fillRect(0, 0, canvasW, canvasH);
-      ctx.fillStyle = '#2579a8';
-      ctx.fillRect(0, 780 * sy, 240 * sx, (zone.height - 780) * sy);
-      ctx.fillStyle = '#7e8f4e';
-      ctx.fillRect(320 * sx, 840 * sy, 540 * sx, 460 * sy);
-      ctx.fillStyle = '#f2eadc';
-      ctx.fillRect(990 * sx, 0, 180 * sx, canvasH);
-      ctx.fillRect(0, 610 * sy, canvasW, 160 * sy);
-      ctx.beginPath();
-      ctx.arc(1080 * sx, 660 * sy, 235 * sx, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8f2e6';
-      ctx.fill();
-      ctx.strokeStyle = '#c08a3e';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      drawAgoraGroundMap(ctx, sx, sy);
     } else if (zone.id === 'plaines') {
       ctx.fillStyle = '#d4c39d';
       ctx.fillRect(0, 0, canvasW, canvasH);
