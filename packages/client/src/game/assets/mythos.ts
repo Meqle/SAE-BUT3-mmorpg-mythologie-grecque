@@ -47,7 +47,7 @@ let heroFrames: HeroFrames | null = null;
 export const HERO_CLASS_SHEETS = { ARCHER: 'archer', MAGE: 'mage', ASSASSIN: 'assassin' } as const;
 const classFrames = new Map<string, HeroFrames>();
 // heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
-export interface HeroSideFrames { repos: Texture[]; course: Texture[] }
+export interface HeroSideFrames { repos: Texture[]; course: Texture[]; attaque: Texture[]; touche: Texture[]; saut: Texture[]; mort: Texture[] }
 let heroSide: HeroSideFrames | null = null;
 // interieurs en vue de cote : mur, sol, rambarde et meubles de chaque piece (public/assets/mythos/interieurs)
 const interieur = new Map<string, Texture>();
@@ -107,7 +107,7 @@ async function loadAll(): Promise<boolean> {
   const villagerUrls = villagerKeys.map(villagerUrl);
   const kindPairs = PNJ_KINDS.flatMap((k) => VILLAGER_COLORS.map((c) => [k, c] as const));
   const kindUrls = kindPairs.map(([k, c]) => kindUrl(k, c));
-  const sideUrls = ['hero_side_repos', 'hero_side_course'].map((n) => `${BASE}/heros/${n}.png`);
+  const sideUrls = ['hero_side_repos', 'hero_side_course', 'hero_side_attaque', 'hero_side_touche', 'hero_side_saut', 'hero_side_mort'].map((n) => `${BASE}/heros/${n}.png`);
   const interieurUrls = Object.entries(INTERIEUR_PLANS).flatMap(([piece, plan]) => [
     ...['mur', 'sol', ...(plan.cfg.MEZZ ? ['rambarde'] : [])].map((n) => `${BASE}/interieurs/${piece}/${n}.png`),
     ...[...new Set(plan.meubles.map((m) => m.k))].map((k) => `${BASE}/interieurs/${piece}/meubles/${k}.png`)
@@ -162,7 +162,11 @@ async function loadAll(): Promise<boolean> {
     };
     heroSide = {
       repos: cut(loaded[`${BASE}/heros/hero_side_repos.png`], 64, 48, 0, range(5)),
-      course: cut(loaded[`${BASE}/heros/hero_side_course.png`], 64, 48, 0, range(8))
+      course: cut(loaded[`${BASE}/heros/hero_side_course.png`], 64, 48, 0, range(8)),
+      attaque: cut(loaded[`${BASE}/heros/hero_side_attaque.png`], 64, 48, 0, range(7)),
+      touche: cut(loaded[`${BASE}/heros/hero_side_touche.png`], 64, 48, 0, range(5)),
+      saut: cut(loaded[`${BASE}/heros/hero_side_saut.png`], 64, 48, 0, range(9)),
+      mort: cut(loaded[`${BASE}/heros/hero_side_mort.png`], 64, 48, 0, range(9))
     };
     for (const u of interieurUrls) interieur.set(u.slice(BASE.length + '/interieurs/'.length, -4), loaded[u]);
     for (const k of villagerKeys) villagers.set(k, byDir(loaded[villagerUrl(k)], 48, 56, range(4)));

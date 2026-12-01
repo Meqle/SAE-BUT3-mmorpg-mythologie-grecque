@@ -956,6 +956,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         (window as unknown as { __zone?: (id: ZoneId) => void }).__zone = (id) => loadZone(id);
         (window as unknown as { __pos?: () => { x: number; y: number } }).__pos = () => ({ x: player.x, y: player.y });
         (window as unknown as { __anim?: () => string }).__anim = () => debugHeroAnim;
+        (window as unknown as { __attack?: () => void }).__attack = () => performAttack(0);
         // frapper un ennemi de la zone (captures : animations touche / enrage / mort)
         (window as unknown as { __hitEnemy?: (type: string, dmg: number) => void }).__hitEnemy = (type, dmg) => {
           const e = enemies.find((en) => en.alive && en.type === type);

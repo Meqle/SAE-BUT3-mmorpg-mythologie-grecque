@@ -75,7 +75,7 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
       above.setAngle(angle);
     },
     animate: (moving, airborne, time, vy = 0) => {
-      if (deathStart >= 0 && !(mode === 'top-down' && pixel)) {
+      if (deathStart >= 0 && !(mode === 'top-down' && pixel) && !(mode === 'side-view' && sidePixel)) {
         // pas d'images de mort de profil (ni vectorielles) : le heros bascule et s'efface
         const t = Math.min(1, (time - deathStart) / 0.6);
         bodyWrap.rotation = (mode === 'side-view' ? -1 : 1) * t * Math.PI / 2;
@@ -88,22 +88,26 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
       else side.animate(moving, airborne, time, attackPulse);
     },
     setHitFlash: (active) => {
+      if (active && bodyWrap.tint !== 0xffb4b4) sidePixel?.hurt();
       bodyWrap.tint = active ? 0xffb4b4 : 0xffffff;
     },
     die: (time) => {
       deathStart = time;
       bodyWrap.tint = 0xffffff;
       pixel?.die(time);
+      sidePixel?.die(time);
     },
     revive: () => {
       deathStart = -1;
       bodyWrap.rotation = 0;
       bodyWrap.alpha = 1;
       pixel?.revive();
+      sidePixel?.revive();
     },
     pulseAttack: () => {
       attackPulse = 1;
       pixel?.attack();
+      sidePixel?.attack();
     }
   };
   hero.setView('top-down');
