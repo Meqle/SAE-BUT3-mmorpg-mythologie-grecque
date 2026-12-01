@@ -247,8 +247,10 @@ interface EnemyRig {
   side: boolean; // vue de cote : toujours la ligne 'droite', retournee par body.scale.x
 }
 // pieds du sprite sous le centre de collision, et hauteur de la barre de vie
+// echelle d'affichage : le squelette est un peu plus petit que le heros (46 px)
+const RIG_SCALE: Partial<Record<SpriteKind, number>> = { squelette: 0.82 };
 const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12 };
-const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -42, minotaure: -88, satyre: -56, harpie: -62 };
+const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62 };
 const SQ_WALK_FPS = 8;
 const SQ_ATK_FPS = 12;
 const SQ_DEATH_FPS = 8;
@@ -409,6 +411,9 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
     flash.visible = false;
     body = new Container();
     body.addChild(sprite, flash);
+    const sc = RIG_SCALE[kind] ?? 1;
+    sprite.scale.set(sc);
+    flash.scale.set(sc);
     rigParts = { sprite, flash };
     shadow.clear().ellipse(1, RIG_FEET[kind] - 2, kind === 'minotaure' ? 34 : 13, kind === 'minotaure' ? 11 : 5).fill({ color: COLORS.shadow, alpha: 0.32 });
   } else {
