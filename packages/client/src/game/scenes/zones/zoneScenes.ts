@@ -1,8 +1,9 @@
-import { AlphaFilter, Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { AlphaFilter, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import type { ZoneDefinition, ZonePortal, ZoneSolid } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
-import { mythosReady } from '../../assets/mythos';
+import { getLabyTextures, mythosReady, subTexture } from '../../assets/mythos';
+import LABY from '../../data/labyrinthe.json';
 import { createAgoraPixelScene } from './agoraPixel';
 import { createInterieurCoteScene } from './interieurCote';
 import { COLORS, mix } from '../palette';
@@ -837,6 +838,82 @@ function createRivageScene(zone: ZoneDefinition): Scene {
   return base;
 }
 
+// labyrinthe en pixel art (planches P18 v2, P19, P20) : sol pre-rendu, morceaux de murs et objets tries avec les acteurs
+function createLabyrinthePixelScene(zone: ZoneDefinition): Scene {
+  const tex = getLabyTextures()!;
+  const back = new Container();
+  const front = new Container();
+  const depth: Container[] = [];
+  const W = zone.width;
+  const H = zone.height;
+  const rand = random(311);
+
+  const bord = new Graphics().rect(-320, -320, W + 640, H + 640).fill({ color: 0x0b1018 });
+  const sol = new Sprite(tex.sol);
+  const portals = zone.portals.map(createPortalMarker);
+  back.addChild(bord, sol, ...portals.map((p) => p.floor));
+
+  // murs : chaque morceau est pose a sa place, zIndex = bas de son empreinte au sol
+  const textures: ReturnType<typeof subTexture>[] = [];
+  for (const m of LABY.morceaux) {
+    const t = subTexture(tex.murs, m.a);
+    textures.push(t);
+    const s = new Sprite(t);
+    s.position.set(m.x, m.y);
+    s.zIndex = m.z;
+    depth.push(s);
+  }
+  // objets de decor P20 : poses par le pied
+  for (const o of LABY.objets) {
+    const box = (LABY.atlas_objets as Record<string, number[]>)[String(o.o)];
+    const t = subTexture(tex.objets, box);
+    textures.push(t);
+    const s = new Sprite(t);
+    s.anchor.set(0.5, 1);
+    s.position.set(o.x, o.y);
+    s.zIndex = o.y;
+    depth.push(s);
+  }
+  for (const [px, py] of LABY.piliers) {
+    const s = new Sprite(tex.pilier);
+    s.anchor.set(0.5, 1);
+    s.position.set(px, py);
+    s.zIndex = py;
+    depth.push(s);
+  }
+
+  // lueurs des torches et braseros (additif, scintillement) ; brume qui derive au-dessus de tout
+  const lueurs = new Graphics();
+  lueurs.blendMode = 'add';
+  const mists: Graphics[] = [];
+  for (let i = 0; i < 12; i++) {
+    const m = new Graphics().ellipse(0, 0, 110 + rand() * 90, 34 + rand() * 26).fill({ color: 0xb8c6d8, alpha: 0.07 });
+    mists.push(m);
+  }
+  front.addChild(lueurs, ...mists, ...portals.map((p) => p.glow), ...zone.portals.map(makePortalLabel));
+
+  return {
+    back,
+    front,
+    depth,
+    destroy: () => textures.forEach((t) => t.destroy(false)),
+    update: (view: View, time: number) => {
+      placeLayer(back, view);
+      placeLayer(front, view);
+      portals.forEach((p) => p.update(time));
+      lueurs.clear();
+      LABY.torches.forEach(([tx, ty], i) => {
+        const f = 1 + Math.sin(time * 9 + i * 1.7) * 0.08 + Math.sin(time * 23 + i) * 0.05;
+        lueurs.circle(tx, ty, 46 * f).fill({ color: 0xf97316, alpha: 0.08 });
+        lueurs.circle(tx, ty, 20 * f).fill({ color: 0xfbbf24, alpha: 0.12 });
+      });
+      mists.forEach((m, i) => {
+        m.position.set(((i * 211 + time * (8 + (i % 3) * 4)) % (W + 240)) - 120, ((i * 149) % H) + Math.sin(time * 0.3 + i) * 20);
+      });
+    }
+  };
+}
+
 function createLabyrintheScene(zone: ZoneDefinition): Scene {
   const back = new Container();
   const front = new Container();
@@ -1209,7 +1286,7 @@ export function createZoneScene(zone: ZoneDefinition): Scene {
   if (zone.id === 'agora') return mythosReady() ? createAgoraPixelScene(zone) : createAgoraScene(zone);
   if (zone.id === 'plaines') return createPlainesScene(zone);
   if (zone.id === 'sanctuaire') return createSanctuaireScene(zone);
-  if (zone.id === 'labyrinthe') return createLabyrintheScene(zone);
+  if (zone.id === 'labyrinthe') return getLabyTextures() ? createLabyrinthePixelScene(zone) : createLabyrintheScene(zone);
   if (zone.id === 'marecages') return createMarecagesScene(zone);
   if (zone.id === 'taverne_interieur' && mythosReady()) return createInterieurCoteScene('taverne');
   if (zone.id === 'forge_interieur' && mythosReady()) return createInterieurCoteScene('forge');

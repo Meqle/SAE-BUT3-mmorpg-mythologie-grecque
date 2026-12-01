@@ -1,3 +1,4 @@
+import LABY from './labyrinthe.json';
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
 import { ALTAR, AGORA_EDGE_SPAWN, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, propFootprints, TAVERNE } from './agoraLayout';
@@ -493,59 +494,19 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     width: 2480,
     height: 1720,
     cameraMargin: 28,
-    defaultSpawn: { x: 170, y: 1545 },
+    defaultSpawn: { x: LABY.depart[0], y: LABY.depart[1] },
+    // plan pixel art (graphismes/outils/labyrinthe_plan.py) : 81 murs de 34 px + 4 piliers de l'arene du Minotaure
     solids: [
-      // Porte Sud d'entree (x=110..230, y=1656..1720)
-      { x: 76, y: 1656, w: 32, h: 64, look: 'wall' },
-      { x: 232, y: 1656, w: 32, h: 64, look: 'wall' },
-
-      // Murs du dedale (couloirs larges de 200-240px, vrais embranchements et impasses)
-      // Colonne 1 (x=360)
-      { x: 360, y: 1220, w: 34, h: 500, look: 'wall' },
-      { x: 360, y: 360, w: 34, h: 640, look: 'wall' },
-      // Traverses Ouest
-      { x: 0, y: 1180, w: 210, h: 34, look: 'wall' },
-      { x: 150, y: 740, w: 244, h: 34, look: 'wall' },
-      { x: 0, y: 360, w: 220, h: 34, look: 'wall' },
-
-      // Colonne 2 (x=760)
-      { x: 760, y: 0, w: 34, h: 420, look: 'wall' },
-      { x: 760, y: 600, w: 34, h: 560, look: 'wall' },
-      { x: 760, y: 1340, w: 34, h: 380, look: 'wall' },
-      // Traverses Centre-Ouest
-      { x: 360, y: 1340, w: 240, h: 34, look: 'wall' },
-      { x: 540, y: 960, w: 254, h: 34, look: 'wall' },
-      { x: 360, y: 560, w: 240, h: 34, look: 'wall' },
-      { x: 540, y: 200, w: 254, h: 34, look: 'wall' },
-
-      // Colonne 3 (x=1180)
-      { x: 1180, y: 200, w: 34, h: 580, look: 'wall' },
-      { x: 1180, y: 980, w: 34, h: 520, look: 'wall' },
-      // Traverses Centre
-      { x: 760, y: 1126, w: 260, h: 34, look: 'wall' },
-      { x: 960, y: 746, w: 254, h: 34, look: 'wall' },
-      { x: 760, y: 386, w: 260, h: 34, look: 'wall' },
-      { x: 960, y: 1480, w: 254, h: 34, look: 'wall' },
-
-      // Colonne 4 (x=1620) — Avant-mur de la Salle du Minotaure (ouverture centrale y=740..980)
-      { x: 1620, y: 0, w: 36, h: 740, look: 'wall' },
-      { x: 1620, y: 980, w: 36, h: 740, look: 'wall' },
-      // Traverses Centre-Est
-      { x: 1180, y: 1220, w: 270, h: 34, look: 'wall' },
-      { x: 1380, y: 520, w: 276, h: 34, look: 'wall' },
-      { x: 1180, y: 200, w: 260, h: 34, look: 'wall' },
-
-      // 4 Piliers massifs encadrant la salle du Minotaure (centre 2060, 860)
-      pillar(1830, 560), pillar(2280, 560),
-      pillar(1830, 1160), pillar(2280, 1160)
+      ...LABY.murs.map(([x, y, w, h]): ZoneSolid => ({ x, y, w, h, look: 'wall' })),
+      ...LABY.piliers.map(([px, py]) => pillar(px, py - 16))
     ],
     portals: [
       {
         id: 'labyrinthe_to_sanctuaire',
-        x: 110,
-        y: 1656,
-        w: 120,
-        h: 64,
+        x: LABY.sortie[0],
+        y: LABY.sortie[1],
+        w: LABY.sortie[2],
+        h: LABY.sortie[3],
         toZone: 'sanctuaire',
         spawnX: 800,
         spawnY: 115,
@@ -555,15 +516,15 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
     npcs: [],
     interactables: [
       // Fil d'Ariane cache tout au nord-est du dedale (avant la salle du boss)
-      { id: 'fil_ariane_autel', targetId: 'fil_ariane', label: "Autel du Fil d'Ariane", kind: 'stele', x: 1380, y: 105, radius: 52 },
+      { id: 'fil_ariane_autel', targetId: 'fil_ariane', label: "Autel du Fil d'Ariane", kind: 'stele', x: LABY.autel[0], y: LABY.autel[1], radius: 52 },
       // Coffre scelle dans une impasse sud-centre
       {
         id: 'coffre_laby_1',
         targetId: 'chest_loot',
         label: 'Coffre scellé de Dédale',
         kind: 'chest',
-        x: 560,
-        y: 1525,
+        x: LABY.coffres[0][0],
+        y: LABY.coffres[0][1],
         radius: 44,
         seal: {
           zoneId: 'labyrinthe',
@@ -578,23 +539,23 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         targetId: 'chest_loot',
         label: 'Coffre oublié',
         kind: 'chest',
-        x: 145,
-        y: 140,
+        x: LABY.coffres[1][0],
+        y: LABY.coffres[1][1],
         radius: 40
       }
     ],
     spawns: [
-      { id: 'lab_sq_1', type: 'squelette', x: 190, y: 980, level: 7, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_2', type: 'squelette', x: 190, y: 550, level: 7, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_3', type: 'squelette', x: 560, y: 1150, level: 7, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_4', type: 'squelette', x: 560, y: 760, level: 8, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_5', type: 'squelette', x: 560, y: 390, level: 8, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_6', type: 'squelette', x: 970, y: 1300, level: 8, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_7', type: 'squelette', x: 970, y: 940, level: 8, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_8', type: 'squelette', x: 970, y: 560, level: 8, patrolRadius: 95, respawnSeconds: 130 },
-      { id: 'lab_sq_9', type: 'squelette', x: 1400, y: 1020, level: 8, patrolRadius: 100, respawnSeconds: 135 },
-      { id: 'lab_sq_10', type: 'squelette', x: 1400, y: 340, level: 8, patrolRadius: 100, respawnSeconds: 135 },
-      { id: 'lab_boss_minotaure', type: 'minotaure', x: 2060, y: 860, level: 9, patrolRadius: 95, respawnSeconds: 180 }
+      { id: 'lab_sq_1', type: 'squelette', x: LABY.squelettes[0][0], y: LABY.squelettes[0][1], level: 7, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_2', type: 'squelette', x: LABY.squelettes[1][0], y: LABY.squelettes[1][1], level: 7, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_3', type: 'squelette', x: LABY.squelettes[2][0], y: LABY.squelettes[2][1], level: 7, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_4', type: 'squelette', x: LABY.squelettes[3][0], y: LABY.squelettes[3][1], level: 8, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_5', type: 'squelette', x: LABY.squelettes[4][0], y: LABY.squelettes[4][1], level: 8, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_6', type: 'squelette', x: LABY.squelettes[5][0], y: LABY.squelettes[5][1], level: 8, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_7', type: 'squelette', x: LABY.squelettes[6][0], y: LABY.squelettes[6][1], level: 8, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_8', type: 'squelette', x: LABY.squelettes[7][0], y: LABY.squelettes[7][1], level: 8, patrolRadius: 60, respawnSeconds: 130 },
+      { id: 'lab_sq_9', type: 'squelette', x: LABY.squelettes[8][0], y: LABY.squelettes[8][1], level: 8, patrolRadius: 60, respawnSeconds: 135 },
+      { id: 'lab_sq_10', type: 'squelette', x: LABY.squelettes[9][0], y: LABY.squelettes[9][1], level: 8, patrolRadius: 60, respawnSeconds: 135 },
+      { id: 'lab_boss_minotaure', type: 'minotaure', x: LABY.minotaure[0], y: LABY.minotaure[1], level: 9, patrolRadius: 95, respawnSeconds: 180 }
     ]
   },
   marecages: {

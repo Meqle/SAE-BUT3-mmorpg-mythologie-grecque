@@ -52,6 +52,10 @@ let heroFrames: HeroFrames | null = null;
 export const HERO_CLASS_SHEETS = { ARCHER: 'archer', MAGE: 'mage', ASSASSIN: 'assassin' } as const;
 const classFrames = new Map<string, HeroFrames>();
 const classSide = new Map<string, HeroSideFrames>();
+// labyrinthe en pixel art : sol pre-rendu, atlas des morceaux de murs et des objets (public/assets/mythos/labyrinthe)
+export interface LabyTextures { sol: Texture; murs: Texture; objets: Texture; pilier: Texture }
+let labyTex: LabyTextures | null = null;
+const LABY_URLS = ['sol', 'murs', 'objets', 'pilier'].map((n) => `${BASE}/labyrinthe/${n}.png`);
 // heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
 export interface HeroSideFrames { repos: Texture[]; course: Texture[]; attaque: Texture[]; touche: Texture[]; saut: Texture[]; mort: Texture[] }
 let heroSide: HeroSideFrames | null = null;
@@ -120,7 +124,7 @@ async function loadAll(): Promise<boolean> {
     ...[...new Set(plan.meubles.map((m) => m.k))].map((k) => `${BASE}/interieurs/${piece}/meubles/${k}.png`)
   ]);
   try {
-    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...kindUrls, ...sideUrls, ...interieurUrls]);
+    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...kindUrls, ...sideUrls, ...LABY_URLS, ...interieurUrls]);
     for (const tex of Object.values(loaded)) {
       tex.source.scaleMode = 'nearest';
     }
@@ -198,6 +202,8 @@ async function loadAll(): Promise<boolean> {
     };
     for (const u of interieurUrls) interieur.set(u.slice(BASE.length + '/interieurs/'.length, -4), loaded[u]);
     for (const k of villagerKeys) villagers.set(k, byDir(loaded[villagerUrl(k)], 48, 56, range(4)));
+    const [sol, murs, objets, pilier] = LABY_URLS.map((u) => loaded[u]);
+    labyTex = { sol, murs, objets, pilier };
     for (const [k, c] of kindPairs) villagers.set(kindKey(k, c), byDir(loaded[kindUrl(k, c)], 48, 56, range(4)));
     return true;
   } catch (err) {
@@ -218,6 +224,9 @@ export const solTexture = (name: SolName) => sols.get(name) ?? Texture.EMPTY;
 // classe sans feuille (ou GUERRIER) : l'hoplite
 export const getHeroFrames = (heroClass?: string) => (heroClass && classFrames.get(heroClass)) || heroFrames;
 export const getEnemyFrames = () => enemyFrames;
+export const getLabyTextures = () => labyTex;
+// sous-texture d'un atlas [x, y, w, h]
+export const subTexture = (t: Texture, [x, y, w, h]: number[]) => new Texture({ source: t.source, frame: new Rectangle(x, y, w, h) });
 export const getHeroSideFrames = (heroClass?: string) => (heroClass && classSide.get(heroClass)) || heroSide;
 // ex. interieurTexture('taverne/mur'), interieurTexture('taverne/meubles/2_comptoir')
 export const interieurTexture = (name: string) => interieur.get(name) ?? Texture.EMPTY;

@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
-import { brazierTexture, mythosReady } from '../assets/mythos';
+import { brazierTexture, getLabyTextures, mythosReady, subTexture } from '../assets/mythos';
+import LABY from '../data/labyrinthe.json';
 import type { ZoneInteractable } from '../data/zones';
 import { COLORS } from '../scenes/palette';
 import { BRONZE, BRONZE_LIT, BRONZE_SHADE, LINE, WOOD, shaded } from '../hero/look';
@@ -346,6 +347,13 @@ export function createInteractableSprite(def: ZoneInteractable, viewMode?: strin
 
   // brasero en pixel art (zones pixelArt) : autel de pierre, pose par le bas, eteint puis allume
   const altar = def.kind === 'brasero' && def.altar && mythosReady() ? new Sprite(brazierTexture(false)) : null;
+  // coffres et autel du Fil d'Ariane en pixel art (planche P20) : ferme / ouvert, eteint / active
+  const lt = getLabyTextures();
+  const etats = lt && (def.kind === 'chest' || def.targetId === 'fil_ariane')
+    ? (def.kind === 'chest' ? ['13', '14'] : ['15', '16']).map((k) => subTexture(lt.objets, (LABY.atlas_objets as Record<string, number[]>)[k]))
+    : null;
+  const pixelProp = etats ? new Sprite(etats[0]) : null;
+  if (pixelProp) pixelProp.anchor.set(0.5, 0.8);
   if (altar) {
     altar.anchor.set(0.5, 1);
     label.y = -72;
@@ -382,13 +390,19 @@ export function createInteractableSprite(def: ZoneInteractable, viewMode?: strin
 
   container.addChild(ring, base, glow, label);
   if (altar) container.addChildAt(altar, 1);
+  if (pixelProp) {
+    base.visible = false;
+    container.addChildAt(pixelProp, 1);
+    label.y = def.kind === 'chest' ? -40 : -64;
+  }
 
   return {
     def,
     container,
     update: (time, done, nearPlayer, sealed = false) => {
+      if (pixelProp && etats) pixelProp.texture = etats[done ? 1 : 0];
       if (def.kind === 'chest' && done) {
-        container.alpha = 0.45;
+        container.alpha = pixelProp ? 1 : 0.45;
         glow.clear();
         ring.clear();
         label.visible = false;
