@@ -2,8 +2,9 @@ import { AlphaFilter, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.
 import type { ZoneDefinition, ZonePortal, ZoneSolid } from '../../data/zones';
 import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
-import { getLabyTextures, mythosReady, subTexture } from '../../assets/mythos';
+import { getLabyTextures, getPlainesTextures, mythosReady, subTexture } from '../../assets/mythos';
 import LABY from '../../data/labyrinthe.json';
+import PLAINES from '../../data/plaines.json';
 import { createAgoraPixelScene } from './agoraPixel';
 import { createInterieurCoteScene } from './interieurCote';
 import { COLORS, mix } from '../palette';
@@ -914,6 +915,58 @@ function createLabyrinthePixelScene(zone: ZoneDefinition): Scene {
   };
 }
 
+// plaines foudroyees en pixel art (P21 sols, P22 objets) : sol pre-rendu, objets tries avec les acteurs (collisions inchangees)
+function createPlainesPixelScene(zone: ZoneDefinition): Scene {
+  const tex = getPlainesTextures()!;
+  const back = new Container();
+  const front = new Container();
+  const depth: Container[] = [];
+  const W = zone.width;
+  const H = zone.height;
+  back.addChild(new Graphics().rect(-320, -320, W + 640, H + 640).fill({ color: 0x6b4a2a }), new Sprite(tex.sol));
+  const portals = zone.portals.map(createPortalMarker);
+  back.addChild(...portals.map((p) => p.floor));
+  const textures = PLAINES.atlas.map((b) => subTexture(tex.objets, b));
+  for (const o of PLAINES.objets) {
+    const s = new Sprite(textures[o.o]);
+    s.anchor.set(0.5, 1);
+    s.position.set(o.x, o.y);
+    s.zIndex = o.y;
+    depth.push(s);
+  }
+  // feu de camp de l'avant-poste et poussiere chaude dans la lumiere
+  const lueurs = new Graphics();
+  lueurs.blendMode = 'add';
+  const motes: Graphics[] = [];
+  const rand = random(77);
+  for (let i = 0; i < 16; i++) {
+    const m = new Graphics().rect(0, 0, 2, 2).fill({ color: i % 2 ? COLORS.gold : 0xfff3c4 });
+    motes.push(m);
+  }
+  front.addChild(lueurs, ...motes, ...portals.map((p) => p.glow), ...zone.portals.map(makePortalLabel));
+  const ph = motes.map(() => rand() * 10);
+  return {
+    back,
+    front,
+    depth,
+    destroy: () => textures.forEach((t) => t.destroy(false)),
+    update: (view: View, time: number) => {
+      placeLayer(back, view);
+      placeLayer(front, view);
+      portals.forEach((p) => p.update(time));
+      lueurs.clear();
+      for (const [fx, fy] of PLAINES.feux) {
+        const f = 1 + Math.sin(time * 8) * 0.08 + Math.sin(time * 21) * 0.05;
+        lueurs.circle(fx, fy, 30 * f).fill({ color: 0xf97316, alpha: 0.1 });
+      }
+      motes.forEach((m, i) => {
+        m.position.set(Math.round((i * 223 + time * 12) % W), Math.round((i * 151 + Math.sin(time + ph[i]) * 30) % H));
+        m.alpha = 0.3 + Math.sin(time * 2.2 + ph[i]) * 0.25;
+      });
+    }
+  };
+}
+
 function createLabyrintheScene(zone: ZoneDefinition): Scene {
   const back = new Container();
   const front = new Container();
@@ -1284,7 +1337,7 @@ function createInteriorScene(zone: ZoneDefinition): Scene {
 
 export function createZoneScene(zone: ZoneDefinition): Scene {
   if (zone.id === 'agora') return mythosReady() ? createAgoraPixelScene(zone) : createAgoraScene(zone);
-  if (zone.id === 'plaines') return createPlainesScene(zone);
+  if (zone.id === 'plaines') return getPlainesTextures() ? createPlainesPixelScene(zone) : createPlainesScene(zone);
   if (zone.id === 'sanctuaire') return createSanctuaireScene(zone);
   if (zone.id === 'labyrinthe') return getLabyTextures() ? createLabyrinthePixelScene(zone) : createLabyrintheScene(zone);
   if (zone.id === 'marecages') return createMarecagesScene(zone);

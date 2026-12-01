@@ -56,6 +56,10 @@ const classSide = new Map<string, HeroSideFrames>();
 export interface LabyTextures { sol: Texture; murs: Texture; objets: Texture; pilier: Texture }
 let labyTex: LabyTextures | null = null;
 const LABY_URLS = ['sol', 'murs', 'objets', 'pilier'].map((n) => `${BASE}/labyrinthe/${n}.png`);
+// plaines en pixel art : sol pre-rendu + atlas des objets
+export interface PlainesTextures { sol: Texture; objets: Texture }
+let plainesTex: PlainesTextures | null = null;
+const PLAINES_URLS = ['sol', 'objets'].map((n) => `${BASE}/plaines/${n}.png`);
 // heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
 export interface HeroSideFrames { repos: Texture[]; course: Texture[]; attaque: Texture[]; touche: Texture[]; saut: Texture[]; mort: Texture[] }
 let heroSide: HeroSideFrames | null = null;
@@ -124,7 +128,7 @@ async function loadAll(): Promise<boolean> {
     ...[...new Set(plan.meubles.map((m) => m.k))].map((k) => `${BASE}/interieurs/${piece}/meubles/${k}.png`)
   ]);
   try {
-    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...kindUrls, ...sideUrls, ...LABY_URLS, ...interieurUrls]);
+    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...kindUrls, ...sideUrls, ...LABY_URLS, ...PLAINES_URLS, ...interieurUrls]);
     for (const tex of Object.values(loaded)) {
       tex.source.scaleMode = 'nearest';
     }
@@ -204,6 +208,7 @@ async function loadAll(): Promise<boolean> {
     for (const k of villagerKeys) villagers.set(k, byDir(loaded[villagerUrl(k)], 48, 56, range(4)));
     const [sol, murs, objets, pilier] = LABY_URLS.map((u) => loaded[u]);
     labyTex = { sol, murs, objets, pilier };
+    plainesTex = { sol: loaded[PLAINES_URLS[0]], objets: loaded[PLAINES_URLS[1]] };
     for (const [k, c] of kindPairs) villagers.set(kindKey(k, c), byDir(loaded[kindUrl(k, c)], 48, 56, range(4)));
     return true;
   } catch (err) {
@@ -225,6 +230,7 @@ export const solTexture = (name: SolName) => sols.get(name) ?? Texture.EMPTY;
 export const getHeroFrames = (heroClass?: string) => (heroClass && classFrames.get(heroClass)) || heroFrames;
 export const getEnemyFrames = () => enemyFrames;
 export const getLabyTextures = () => labyTex;
+export const getPlainesTextures = () => plainesTex;
 // sous-texture d'un atlas [x, y, w, h]
 export const subTexture = (t: Texture, [x, y, w, h]: number[]) => new Texture({ source: t.source, frame: new Rectangle(x, y, w, h) });
 export const getHeroSideFrames = (heroClass?: string) => (heroClass && classSide.get(heroClass)) || heroSide;

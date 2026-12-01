@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
-import { brazierTexture, getLabyTextures, mythosReady, subTexture } from '../assets/mythos';
+import { brazierTexture, getLabyTextures, getPlainesTextures, mythosReady, subTexture } from '../assets/mythos';
 import LABY from '../data/labyrinthe.json';
+import PLAINES from '../data/plaines.json';
 import type { ZoneInteractable } from '../data/zones';
 import { COLORS } from '../scenes/palette';
 import { BRONZE, BRONZE_LIT, BRONZE_SHADE, LINE, WOOD, shaded } from '../hero/look';
@@ -352,8 +353,18 @@ export function createInteractableSprite(def: ZoneInteractable, viewMode?: strin
   const etats = lt && (def.kind === 'chest' || def.targetId === 'fil_ariane')
     ? (def.kind === 'chest' ? ['13', '14'] : ['15', '16']).map((k) => subTexture(lt.objets, (LABY.atlas_objets as Record<string, number[]>)[k]))
     : null;
-  const pixelProp = etats ? new Sprite(etats[0]) : null;
-  if (pixelProp) pixelProp.anchor.set(0.5, 0.8);
+  // stele du Chatiment (eteinte / activee), fragment de bronze et ambroisie (planche P22)
+  const pt = getPlainesTextures();
+  const E = PLAINES.etats as Record<string, number>;
+  const pl = (n: string) => subTexture(pt!.objets, PLAINES.atlas[E[n]]);
+  const etatsPl = !etats && pt
+    ? def.targetId === 'stele_chatiment' ? [pl('stele'), pl('stele_active')]
+      : def.kind === 'bronze' ? [pl('bronze'), pl('bronze')]
+        : def.kind === 'herb' ? [pl('ambroisie'), pl('ambroisie')] : null
+    : null;
+  const tous = etats ?? etatsPl;
+  const pixelProp = tous ? new Sprite(tous[0]) : null;
+  if (pixelProp) pixelProp.anchor.set(0.5, def.kind === 'bronze' || def.kind === 'herb' ? 0.75 : 0.8);
   if (altar) {
     altar.anchor.set(0.5, 1);
     label.y = -72;
@@ -393,14 +404,14 @@ export function createInteractableSprite(def: ZoneInteractable, viewMode?: strin
   if (pixelProp) {
     base.visible = false;
     container.addChildAt(pixelProp, 1);
-    label.y = def.kind === 'chest' ? -40 : -64;
+    label.y = def.kind === 'chest' ? -40 : def.kind === 'bronze' || def.kind === 'herb' ? -30 : -64;
   }
 
   return {
     def,
     container,
     update: (time, done, nearPlayer, sealed = false) => {
-      if (pixelProp && etats) pixelProp.texture = etats[done ? 1 : 0];
+      if (pixelProp && tous) pixelProp.texture = tous[done ? 1 : 0];
       if (def.kind === 'chest' && done) {
         container.alpha = pixelProp ? 1 : 0.45;
         glow.clear();
