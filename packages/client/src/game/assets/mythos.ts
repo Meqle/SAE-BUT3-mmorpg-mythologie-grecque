@@ -46,6 +46,7 @@ let heroFrames: HeroFrames | null = null;
 // autres classes vues du dessus (archer, mage, assassin) : memes formats que l'hoplite
 export const HERO_CLASS_SHEETS = { ARCHER: 'archer', MAGE: 'mage', ASSASSIN: 'assassin' } as const;
 const classFrames = new Map<string, HeroFrames>();
+const classSide = new Map<string, HeroSideFrames>();
 // heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
 export interface HeroSideFrames { repos: Texture[]; course: Texture[]; attaque: Texture[]; touche: Texture[]; saut: Texture[]; mort: Texture[] }
 let heroSide: HeroSideFrames | null = null;
@@ -99,7 +100,7 @@ function byDir(sheet: Texture, cw: number, ch: number, cols: number[]): Record<H
 async function loadAll(): Promise<boolean> {
   const decorUrls = (Object.keys(DECOR_SIZES) as DecorName[]).map((n) => `${BASE}/decor/${n}.png`);
   const solUrls = SOL_NAMES.map((n) => `${BASE}/sols/${n}.png`);
-  const classNames = Object.values(HERO_CLASS_SHEETS).flatMap((c) => [`hero_${c}_top`, `hero_${c}_top_attaque`, `hero_${c}_top_mort`]);
+  const classNames = Object.values(HERO_CLASS_SHEETS).flatMap((c) => [`hero_${c}_top`, `hero_${c}_top_attaque`, `hero_${c}_top_mort`, ...['repos', 'course', 'attaque', 'mort'].map((a) => `hero_${c}_side_${a}`)]);
   const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort', ...classNames].map((n) => `${BASE}/heros/${n}.png`);
   const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'squelette_top_touche', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort', 'minotaure_top_touche', 'minotaure_top_enrage'];
   const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
@@ -130,6 +131,7 @@ async function loadAll(): Promise<boolean> {
     };
     const walkFrames = [heroFrames.repos, heroFrames.marche].flatMap((r) => Object.values(r).flat());
     measureFeet(top, walkFrames, 48);
+    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
     for (const [id, c] of Object.entries(HERO_CLASS_SHEETS)) {
       const h = (n: string) => loaded[`${BASE}/heros/hero_${c}_${n}.png`];
       const f: HeroFrames = {
@@ -140,9 +142,18 @@ async function loadAll(): Promise<boolean> {
       };
       measureFeet(h('top'), [f.repos, f.marche].flatMap((r) => Object.values(r).flat()), 48);
       classFrames.set(id, f);
+      // profil : pas d'images "touche" (teinte rouge en code), le saut reprend la course
+      const course = cut(h('side_course'), 64, 48, 0, range(8));
+      classSide.set(id, {
+        repos: cut(h('side_repos'), 64, 48, 0, range(5)),
+        course,
+        attaque: cut(h('side_attaque'), 64, 48, 0, range(4)),
+        touche: [],
+        saut: course,
+        mort: cut(h('side_mort'), 64, 48, 0, range(6))
+      });
     }
     const e = (n: string) => loaded[`${BASE}/ennemis/${n}.png`];
-    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
     enemyFrames = {
       squelette: {
         marche: byDir(e('squelette_top'), 48, 48, range(4)),
@@ -190,7 +201,7 @@ export const solTexture = (name: SolName) => sols.get(name) ?? Texture.EMPTY;
 // classe sans feuille (ou GUERRIER) : l'hoplite
 export const getHeroFrames = (heroClass?: string) => (heroClass && classFrames.get(heroClass)) || heroFrames;
 export const getEnemyFrames = () => enemyFrames;
-export const getHeroSideFrames = () => heroSide;
+export const getHeroSideFrames = (heroClass?: string) => (heroClass && classSide.get(heroClass)) || heroSide;
 // ex. interieurTexture('taverne/mur'), interieurTexture('taverne/meubles/2_comptoir')
 export const interieurTexture = (name: string) => interieur.get(name) ?? Texture.EMPTY;
 export const getVillagerFrames = (c: VillagerColor, acc?: VillagerAccessory, kind?: PnjKind) =>

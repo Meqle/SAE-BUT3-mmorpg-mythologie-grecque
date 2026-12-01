@@ -14,8 +14,8 @@ const REPOS_CYCLE = [0, 1, 2, 1];
 // saut : image selon la vitesse verticale (4 = impulsion, 5 = sommet, 6 = chute)
 const sautImage = (vy: number) => (vy < -120 ? 4 : vy < 120 ? 5 : 6);
 
-export function createSidePixelHero(color: number, isLocal: boolean) {
-  const frames = getHeroSideFrames() as HeroSideFrames;
+export function createSidePixelHero(color: number, isLocal: boolean, heroClass?: string) {
+  const frames = getHeroSideFrames(heroClass) as HeroSideFrames;
   const view = new Container();
   const shadow = new Graphics();
   shadow.ellipse(0, PLAYER_HALF - 1, 11, 3).fill({ color: COLORS.shadow, alpha: 0.35 });

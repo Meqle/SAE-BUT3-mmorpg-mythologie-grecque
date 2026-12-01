@@ -44,7 +44,7 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
   // vue du dessus : sprite pixel art si les images MYTHOS sont chargees, sinon dessin vectoriel
   const pixel = mythosReady() ? createAbovePixelHero(color, isLocal, heroClass) : null;
   const above = pixel ?? createAboveHero(color, isLocal, heroClass);
-  const sidePixel = getHeroSideFrames() ? createSidePixelHero(color, isLocal) : null;
+  const sidePixel = getHeroSideFrames() ? createSidePixelHero(color, isLocal, heroClass) : null;
   const side = sidePixel ?? createSideHero(color, isLocal, heroClass);
   const label = createLabel(name, isLocal);
   const bodyWrap = new Container();
