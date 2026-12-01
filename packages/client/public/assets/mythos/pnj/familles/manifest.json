@@ -1,0 +1,73 @@
+{
+ "cellule": [
+  48,
+  56
+ ],
+ "colonnes": 4,
+ "lignes": [
+  "bas",
+  "haut",
+  "gauche",
+  "droite"
+ ],
+ "fps": 8,
+ "types": [
+  "femme",
+  "vieux",
+  "vieille",
+  "garcon",
+  "fille"
+ ],
+ "couleurs": [
+  "blanc",
+  "ocre",
+  "rouge",
+  "bleu",
+  "olive",
+  "brun",
+  "safran",
+  "gris"
+ ],
+ "fichiers": [
+  "pnj_femme_blanc.png",
+  "pnj_femme_ocre.png",
+  "pnj_femme_rouge.png",
+  "pnj_femme_bleu.png",
+  "pnj_femme_olive.png",
+  "pnj_femme_brun.png",
+  "pnj_femme_safran.png",
+  "pnj_femme_gris.png",
+  "pnj_vieux_blanc.png",
+  "pnj_vieux_ocre.png",
+  "pnj_vieux_rouge.png",
+  "pnj_vieux_bleu.png",
+  "pnj_vieux_olive.png",
+  "pnj_vieux_brun.png",
+  "pnj_vieux_safran.png",
+  "pnj_vieux_gris.png",
+  "pnj_vieille_blanc.png",
+  "pnj_vieille_ocre.png",
+  "pnj_vieille_rouge.png",
+  "pnj_vieille_bleu.png",
+  "pnj_vieille_olive.png",
+  "pnj_vieille_brun.png",
+  "pnj_vieille_safran.png",
+  "pnj_vieille_gris.png",
+  "pnj_garcon_blanc.png",
+  "pnj_garcon_ocre.png",
+  "pnj_garcon_rouge.png",
+  "pnj_garcon_bleu.png",
+  "pnj_garcon_olive.png",
+  "pnj_garcon_brun.png",
+  "pnj_garcon_safran.png",
+  "pnj_garcon_gris.png",
+  "pnj_fille_blanc.png",
+  "pnj_fille_ocre.png",
+  "pnj_fille_rouge.png",
+  "pnj_fille_bleu.png",
+  "pnj_fille_olive.png",
+  "pnj_fille_brun.png",
+  "pnj_fille_safran.png",
+  "pnj_fille_gris.png"
+ ]
+}

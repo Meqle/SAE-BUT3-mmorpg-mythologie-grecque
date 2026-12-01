@@ -36,6 +36,11 @@ export type VillagerAccessory = (typeof VILLAGER_ACCESSORIES)[number];
 const villagers = new Map<string, Record<HeroDir, Texture[]>>();
 const villagerKey = (c: VillagerColor, a?: VillagerAccessory) => (a ? `${c}__${a}` : c);
 const villagerUrl = (key: string) => `${BASE}/pnj/villageois/pnj_villageois_${key}.png`;
+// femmes, anciens, enfants : memes feuilles 48x56 (pnj/familles/pnj_<type>_<couleur>.png)
+export const PNJ_KINDS = ['femme', 'vieux', 'vieille', 'garcon', 'fille'] as const;
+export type PnjKind = (typeof PNJ_KINDS)[number];
+const kindKey = (k: PnjKind, c: VillagerColor) => `${k}:${c}`;
+const kindUrl = (k: PnjKind, c: VillagerColor) => `${BASE}/pnj/familles/pnj_${k}_${c}.png`;
 const sols = new Map<string, Texture>();
 let heroFrames: HeroFrames | null = null;
 // heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
@@ -96,13 +101,15 @@ async function loadAll(): Promise<boolean> {
   const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
   const villagerKeys = VILLAGER_COLORS.flatMap((c) => [villagerKey(c), ...VILLAGER_ACCESSORIES.map((a) => villagerKey(c, a))]);
   const villagerUrls = villagerKeys.map(villagerUrl);
+  const kindPairs = PNJ_KINDS.flatMap((k) => VILLAGER_COLORS.map((c) => [k, c] as const));
+  const kindUrls = kindPairs.map(([k, c]) => kindUrl(k, c));
   const sideUrls = ['hero_side_repos', 'hero_side_course'].map((n) => `${BASE}/heros/${n}.png`);
   const interieurUrls = Object.entries(INTERIEUR_PLANS).flatMap(([piece, plan]) => [
     ...['mur', 'sol', ...(plan.cfg.MEZZ ? ['rambarde'] : [])].map((n) => `${BASE}/interieurs/${piece}/${n}.png`),
     ...[...new Set(plan.meubles.map((m) => m.k))].map((k) => `${BASE}/interieurs/${piece}/meubles/${k}.png`)
   ]);
   try {
-    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...sideUrls, ...interieurUrls]);
+    const loaded: Record<string, Texture> = await Assets.load([...decorUrls, ...solUrls, ...heroUrls, ...enemyUrls, ...villagerUrls, ...kindUrls, ...sideUrls, ...interieurUrls]);
     for (const tex of Object.values(loaded)) {
       tex.source.scaleMode = 'nearest';
     }
@@ -144,6 +151,7 @@ async function loadAll(): Promise<boolean> {
     };
     for (const u of interieurUrls) interieur.set(u.slice(BASE.length + '/interieurs/'.length, -4), loaded[u]);
     for (const k of villagerKeys) villagers.set(k, byDir(loaded[villagerUrl(k)], 48, 56, range(4)));
+    for (const [k, c] of kindPairs) villagers.set(kindKey(k, c), byDir(loaded[kindUrl(k, c)], 48, 56, range(4)));
     return true;
   } catch (err) {
     console.warn('[mythos] sprites introuvables, on garde le rendu vectoriel', err);
@@ -165,7 +173,8 @@ export const getEnemyFrames = () => enemyFrames;
 export const getHeroSideFrames = () => heroSide;
 // ex. interieurTexture('taverne/mur'), interieurTexture('taverne/meubles/2_comptoir')
 export const interieurTexture = (name: string) => interieur.get(name) ?? Texture.EMPTY;
-export const getVillagerFrames = (c: VillagerColor, acc?: VillagerAccessory) => villagers.get(villagerKey(c, acc)) ?? null;
+export const getVillagerFrames = (c: VillagerColor, acc?: VillagerAccessory, kind?: PnjKind) =>
+  villagers.get(kind ? kindKey(kind, c) : villagerKey(c, acc)) ?? null;
 
 // autel du brasero : version eteinte (flamme effacee, braises sombres) generee une fois depuis le sprite allume
 let brazierOff: Texture | null = null;

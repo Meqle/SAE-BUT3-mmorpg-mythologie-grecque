@@ -644,6 +644,7 @@ export interface AgoraVillager {
   speed?: number;
   at?: Pt; // immobile
   face?: VillagerDir; // ce qu'il regarde
+  kind?: 'femme' | 'vieux' | 'vieille' | 'garcon' | 'fille'; // absent = villageois homme
 }
 const ring = (cx: number, cy: number, rx: number, ry: number, n: number): Pt[] =>
   Array.from({ length: n }, (_, i): Pt => [Math.round(cx + Math.cos((i / n) * Math.PI * 2) * rx), Math.round(cy + Math.sin((i / n) * Math.PI * 2) * ry)]);
@@ -663,7 +664,20 @@ export const AGORA_VILLAGERS: AgoraVillager[] = [
   { color: 'ocre', at: [1160, 384], face: 'haut' },
   { color: 'olive', at: [904, 1176], face: 'gauche' },
   { color: 'safran', at: [1010, 1470], face: 'bas' },
-  { color: 'brun', at: [520, 1152], face: 'haut' }
+  { color: 'brun', at: [520, 1152], face: 'haut' },
+  // femmes, anciens et enfants (pas d'accessoire) : anciens lents, enfants rapides autour de la place
+  { kind: 'femme', color: 'rouge', path: [[220, 800], [480, 778], [700, 786]], speed: 30 },
+  { kind: 'femme', color: 'safran', path: ring(MARKET.x, MARKET.y + 2, 140, 88, 14), loop: true, speed: 22 },
+  { kind: 'femme', color: 'bleu', at: [MARKET.x + 52, MARKET.y - 62], face: 'bas' },
+  { kind: 'femme', color: 'ocre', path: [[1480, 816], [1760, 798], [2080, 794]], speed: 28 },
+  { kind: 'vieux', color: 'blanc', path: [[1214, 1110], [1208, 1240]], speed: 14 },
+  { kind: 'vieux', color: 'brun', at: [PLAZA.x + 150, PLAZA.y + 150], face: 'gauche' },
+  { kind: 'vieille', color: 'gris', path: [[700, 1470], [1000, 1472]], speed: 13 },
+  { kind: 'vieille', color: 'olive', at: [FOUNTAIN.x + 72, FOUNTAIN.y + 72], face: 'gauche' },
+  { kind: 'garcon', color: 'bleu', path: ring(PLAZA.x, PLAZA.y + 10, 190, 170, 16), loop: true, speed: 40 },
+  { kind: 'fille', color: 'safran', path: [...ring(PLAZA.x, PLAZA.y + 10, 206, 184, 16).slice(8), ...ring(PLAZA.x, PLAZA.y + 10, 206, 184, 16).slice(0, 8)], loop: true, speed: 38 },
+  { kind: 'garcon', color: 'ocre', path: [[1240, 1300], [1420, 1280], [1600, 1236]], speed: 36 },
+  { kind: 'fille', color: 'rouge', at: [FOUNTAIN.x + 40, FOUNTAIN.y + 80], face: 'droite' }
 ];
 
 // emplacements des PNJ (hors collisions, verifies par le test de parcours)

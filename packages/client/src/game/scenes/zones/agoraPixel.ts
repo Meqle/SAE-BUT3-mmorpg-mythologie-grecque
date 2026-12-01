@@ -521,10 +521,11 @@ const VILLAGER_ACC: (VillagerAccessory | undefined)[] = [
 
 function createVillagers(): Walker[] {
   return AGORA_VILLAGERS.flatMap((v, i) => {
-    const frames = getVillagerFrames(v.color, VILLAGER_ACC[i]);
+    const frames = getVillagerFrames(v.color, v.kind ? undefined : VILLAGER_ACC[i], v.kind);
     if (!frames) return [];
     const c = new Container();
-    const shadow = new Graphics().ellipse(0, -1, 11, 4).fill({ color: 0x1a1423, alpha: 0.28 });
+    const kid = v.kind === 'garcon' || v.kind === 'fille';
+    const shadow = new Graphics().ellipse(0, -1, kid ? 8 : 11, kid ? 3 : 4).fill({ color: 0x1a1423, alpha: 0.28 });
     const sprite = new Sprite(frames.bas[0]);
     sprite.anchor.set(0.5, 1);
     c.addChild(shadow, sprite);
