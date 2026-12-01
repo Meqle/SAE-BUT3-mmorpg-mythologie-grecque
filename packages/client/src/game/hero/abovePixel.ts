@@ -19,8 +19,8 @@ function dirFromVector(dx: number, dy: number): HeroDir {
   return dy > 0 ? 'bas' : 'haut';
 }
 
-export function createAbovePixelHero(color: number, isLocal: boolean) {
-  const frames = getHeroFrames() as HeroFrames;
+export function createAbovePixelHero(color: number, isLocal: boolean, heroClass?: string) {
+  const frames = getHeroFrames(heroClass) as HeroFrames;
   const view = new Container();
 
   const ground = new Graphics();

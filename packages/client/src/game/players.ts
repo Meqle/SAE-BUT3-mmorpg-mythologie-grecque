@@ -42,7 +42,7 @@ function createLabel(name: string, isLocal: boolean): Text {
 
 export function createHero(name: string, color: number, isLocal: boolean, heroClass: HeroClassId = 'GUERRIER'): HeroSprite {
   // vue du dessus : sprite pixel art si les images MYTHOS sont chargees, sinon dessin vectoriel
-  const pixel = mythosReady() ? createAbovePixelHero(color, isLocal) : null;
+  const pixel = mythosReady() ? createAbovePixelHero(color, isLocal, heroClass) : null;
   const above = pixel ?? createAboveHero(color, isLocal, heroClass);
   const sidePixel = getHeroSideFrames() ? createSidePixelHero(color, isLocal) : null;
   const side = sidePixel ?? createSideHero(color, isLocal, heroClass);

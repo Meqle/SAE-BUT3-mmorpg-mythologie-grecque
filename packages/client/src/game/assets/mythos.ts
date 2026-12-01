@@ -43,6 +43,9 @@ const kindKey = (k: PnjKind, c: VillagerColor) => `${k}:${c}`;
 const kindUrl = (k: PnjKind, c: VillagerColor) => `${BASE}/pnj/familles/pnj_${k}_${c}.png`;
 const sols = new Map<string, Texture>();
 let heroFrames: HeroFrames | null = null;
+// autres classes vues du dessus (archer, mage, assassin) : memes formats que l'hoplite
+export const HERO_CLASS_SHEETS = { ARCHER: 'archer', MAGE: 'mage', ASSASSIN: 'assassin' } as const;
+const classFrames = new Map<string, HeroFrames>();
 // heros de profil (interieurs et zones en vue de cote) : feuilles 64x48, regard vers la droite
 export interface HeroSideFrames { repos: Texture[]; course: Texture[] }
 let heroSide: HeroSideFrames | null = null;
@@ -96,7 +99,8 @@ function byDir(sheet: Texture, cw: number, ch: number, cols: number[]): Record<H
 async function loadAll(): Promise<boolean> {
   const decorUrls = (Object.keys(DECOR_SIZES) as DecorName[]).map((n) => `${BASE}/decor/${n}.png`);
   const solUrls = SOL_NAMES.map((n) => `${BASE}/sols/${n}.png`);
-  const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort'].map((n) => `${BASE}/heros/${n}.png`);
+  const classNames = Object.values(HERO_CLASS_SHEETS).flatMap((c) => [`hero_${c}_top`, `hero_${c}_top_attaque`, `hero_${c}_top_mort`]);
+  const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort', ...classNames].map((n) => `${BASE}/heros/${n}.png`);
   const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'squelette_top_touche', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort', 'minotaure_top_touche', 'minotaure_top_enrage'];
   const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
   const villagerKeys = VILLAGER_COLORS.flatMap((c) => [villagerKey(c), ...VILLAGER_ACCESSORIES.map((a) => villagerKey(c, a))]);
@@ -126,6 +130,17 @@ async function loadAll(): Promise<boolean> {
     };
     const walkFrames = [heroFrames.repos, heroFrames.marche].flatMap((r) => Object.values(r).flat());
     measureFeet(top, walkFrames, 48);
+    for (const [id, c] of Object.entries(HERO_CLASS_SHEETS)) {
+      const h = (n: string) => loaded[`${BASE}/heros/hero_${c}_${n}.png`];
+      const f: HeroFrames = {
+        repos: byDir(h('top'), 48, 48, [0, 1]),
+        marche: byDir(h('top'), 48, 48, [2, 3, 4, 5]),
+        attaque: byDir(h('top_attaque'), 64, 48, [0, 1, 2, 3]),
+        mort: cut(h('top_mort'), 64, 48, 0, [0, 1, 2, 3])
+      };
+      measureFeet(h('top'), [f.repos, f.marche].flatMap((r) => Object.values(r).flat()), 48);
+      classFrames.set(id, f);
+    }
     const e = (n: string) => loaded[`${BASE}/ennemis/${n}.png`];
     const range = (n: number) => Array.from({ length: n }, (_, i) => i);
     enemyFrames = {
@@ -168,7 +183,8 @@ export function loadMythos(): Promise<boolean> {
 export const mythosReady = () => heroFrames !== null;
 export const decorTexture = (name: DecorName) => decor.get(name) ?? Texture.EMPTY;
 export const solTexture = (name: SolName) => sols.get(name) ?? Texture.EMPTY;
-export const getHeroFrames = () => heroFrames;
+// classe sans feuille (ou GUERRIER) : l'hoplite
+export const getHeroFrames = (heroClass?: string) => (heroClass && classFrames.get(heroClass)) || heroFrames;
 export const getEnemyFrames = () => enemyFrames;
 export const getHeroSideFrames = () => heroSide;
 // ex. interieurTexture('taverne/mur'), interieurTexture('taverne/meubles/2_comptoir')
