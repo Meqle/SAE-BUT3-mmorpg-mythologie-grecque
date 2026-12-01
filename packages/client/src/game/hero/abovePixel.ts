@@ -12,6 +12,7 @@ export let debugHeroAnim = '';
 const REPOS_FPS = 2;
 const MARCHE_FPS = 8;
 const ATTAQUE_FPS = 12;
+const MORT_FPS = 6;
 
 function dirFromVector(dx: number, dy: number): HeroDir {
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'droite' : 'gauche';
@@ -38,6 +39,7 @@ export function createAbovePixelHero(color: number, isLocal: boolean) {
   let attackStart = -1;
   let attackPending = false;
   let lastTime = 0;
+  let deathStart = -1;
 
   return {
     view,
@@ -50,8 +52,22 @@ export function createAbovePixelHero(color: number, isLocal: boolean) {
     attack: () => {
       attackPending = true;
     },
+    // mort : 4 images vers le bas, la derniere reste affichee jusqu'a revive()
+    die: (time: number) => {
+      deathStart = time;
+    },
+    revive: () => {
+      deathStart = -1;
+      dir = 'bas';
+    },
     animate: (moving: boolean, time: number, _attackPulse = 0) => {
       lastTime = time;
+      if (deathStart >= 0) {
+        sprite.texture = frames.mort[Math.min(frames.mort.length - 1, Math.floor((time - deathStart) * MORT_FPS))];
+        sprite.y = HERO_FEET_OFFSET;
+        ground.alpha = 0;
+        return;
+      }
       const parent = view.parent?.parent;
       if (parent) {
         const dx = parent.x - lastX;

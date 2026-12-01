@@ -231,6 +231,10 @@ interface EnemyRig {
   dir: HeroDir;
   attackStart: number;
   deathStart: number;
+  hurtStart: number; // debut de l'animation "touche" (-1 = aucune)
+  rageStart: number; // minotaure : rugissement joue une fois sous la moitie des PV
+  raged: boolean;
+  prevFlash: number;
   prevState: EnemyEntity['state'];
   hide: Container[]; // barre de vie, nom, telegraphe : caches pendant la mort
 }
@@ -244,6 +248,10 @@ const MI_WALK_FPS = 6;
 const MI_IDLE_FPS = 4;
 const MI_HIT_FPS = 8;
 const MI_DEATH_FPS = 7;
+const HURT_FPS = 18; // touche : 5 images en ~0,28 s
+const MI_RAGE_FPS = 8;
+const MI_RAGE_DROP = 8; // feuille enrage : 8 px sous les pieds
+const MI_RAGE_TINT = 0xffd6cc; // phase enragee : teinte rouge legere
 
 const dirOf = (dx: number, dy: number): HeroDir => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'droite' : 'gauche') : dy > 0 ? 'bas' : 'haut');
 
@@ -458,7 +466,7 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
     barY
   };
   if (kind && rigParts) {
-    entity.rig = { kind, ...rigParts, dir: 'bas', attackStart: -1, deathStart: -1, prevState: 'patrol', hide: [hpBg, hpFill, label, telegraph] };
+    entity.rig = { kind, ...rigParts, dir: 'bas', attackStart: -1, deathStart: -1, hurtStart: -1, rageStart: -1, raged: false, prevFlash: 0, prevState: 'patrol', hide: [hpBg, hpFill, label, telegraph] };
   }
 
   redrawEnemyHp(entity);
@@ -551,6 +559,8 @@ function animateRig(enemy: EnemyEntity, rig: EnemyRig, time: number): void {
   if (rig.deathStart >= 0) {
     // revenu a la vie (reapparition) : on remet la barre et le nom
     rig.deathStart = -1;
+    rig.raged = false;
+    rig.rageStart = -1;
     rig.hide.forEach((c) => (c.visible = true));
     enemy.container.alpha = 1;
   }
@@ -561,26 +571,45 @@ function animateRig(enemy: EnemyEntity, rig: EnemyRig, time: number): void {
     rig.dir = dirOf(Math.cos(enemy.aimAngle), Math.sin(enemy.aimAngle));
   }
   rig.prevState = enemy.state;
+  // nouveau coup recu (hitFlash vient d'etre remis a 0,15) : animation "touche"
+  if (enemy.hitFlash > rig.prevFlash) rig.hurtStart = time;
+  rig.prevFlash = enemy.hitFlash;
+  if (rig.kind === 'minotaure' && !rig.raged && enemy.hp > 0 && enemy.hp < enemy.maxHp * 0.5) {
+    rig.raged = true;
+    rig.rageStart = time;
+  }
+  const hurtF = rig.hurtStart >= 0 ? Math.floor((time - rig.hurtStart) * HURT_FPS) : 99;
+  if (hurtF >= 5) rig.hurtStart = -1;
 
   let tex = rig.sprite.texture;
+  let drop = 0;
   if (rig.kind === 'squelette') {
     const f = Math.floor((time - rig.attackStart) * SQ_ATK_FPS);
     if (rig.attackStart >= 0 && f < 4) tex = frames.squelette.attaque[rig.dir][f];
     else {
       rig.attackStart = -1;
-      tex = frames.squelette.marche[rig.dir][moving ? Math.floor(time * SQ_WALK_FPS) % 4 : 0];
+      if (hurtF < 5) tex = frames.squelette.touche[rig.dir][hurtF];
+      else tex = frames.squelette.marche[rig.dir][moving ? Math.floor(time * SQ_WALK_FPS) % 4 : 0];
     }
   } else {
     // le minotaure frappe le sol vers le bas, quelle que soit sa direction
     const f = Math.floor((time - rig.attackStart) * MI_HIT_FPS);
-    if (rig.attackStart >= 0 && f < frames.minotaure.frappe.length) tex = frames.minotaure.frappe[f];
+    const rf = rig.rageStart >= 0 ? Math.floor((time - rig.rageStart) * MI_RAGE_FPS) : 99;
+    // le rugissement (une seule fois) passe avant la frappe : il finit deja par un coup de hache au sol
+    if (rf < frames.minotaure.enrage[rig.dir].length) {
+      tex = frames.minotaure.enrage[rig.dir][rf];
+      drop = MI_RAGE_DROP;
+    } else if (rig.attackStart >= 0 && f < frames.minotaure.frappe.length) tex = frames.minotaure.frappe[f];
     else {
       rig.attackStart = -1;
-      tex = moving ? frames.minotaure.marche[rig.dir][Math.floor(time * MI_WALK_FPS) % 4] : frames.minotaure.repos[Math.floor(time * MI_IDLE_FPS) % 4];
+      rig.rageStart = -1;
+      if (hurtF < 5) tex = frames.minotaure.touche[rig.dir][hurtF];
+      else tex = moving ? frames.minotaure.marche[rig.dir][Math.floor(time * MI_WALK_FPS) % 4] : frames.minotaure.repos[Math.floor(time * MI_IDLE_FPS) % 4];
     }
   }
   rig.sprite.texture = tex;
-  rig.sprite.tint = enemy.stunTimer > 0 ? 0x93c5fd : 0xffffff;
+  rig.sprite.y = rig.flash.y = RIG_FEET[rig.kind] + drop;
+  rig.sprite.tint = enemy.stunTimer > 0 ? 0x93c5fd : rig.raged ? MI_RAGE_TINT : 0xffffff;
   rig.flash.texture = tex;
   rig.flash.visible = enemy.hitFlash > 0 && Math.floor(time * 20) % 2 === 0;
 }
@@ -604,6 +633,7 @@ export function updateEnemyDeath(enemy: EnemyEntity, time: number): void {
   const fps = rig.kind === 'squelette' ? SQ_DEATH_FPS : MI_DEATH_FPS;
   const t = time - rig.deathStart;
   rig.sprite.texture = list[Math.min(list.length - 1, Math.floor(t * fps))];
+  rig.sprite.y = RIG_FEET[rig.kind];
   rig.sprite.tint = 0xffffff;
   enemy.container.position.set(enemy.x, enemy.y);
   // derniere image gardee un moment, puis le corps s'efface

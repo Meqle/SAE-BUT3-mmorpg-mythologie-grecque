@@ -1321,6 +1321,49 @@
    "images": 7,
    "fps": 7
   },
-  "_doc": "pieds = bas-centre de chaque case ; mort : garder la derniere image ; minotaure frappe : impact image 4-5 ; touche = clignotement blanc en code"
+  "_doc": "pieds = bas-centre de chaque case (sauf enrage : 8 px plus haut) ; mort : garder la derniere image ; minotaure frappe : impact image 4-5 ; touche = animation 5 img + clignotement blanc en code",
+  "squelette_top_touche": {
+   "case": [
+    56,
+    52
+   ],
+   "lignes": [
+    "bas",
+    "haut",
+    "gauche",
+    "droite"
+   ],
+   "images": 5,
+   "fps": 18
+  },
+  "minotaure_top_touche": {
+   "case": [
+    112,
+    104
+   ],
+   "lignes": [
+    "bas",
+    "haut",
+    "gauche",
+    "droite"
+   ],
+   "images": 5,
+   "fps": 18
+  },
+  "minotaure_top_enrage": {
+   "case": [
+    120,
+    120
+   ],
+   "lignes": [
+    "bas",
+    "haut",
+    "gauche",
+    "droite"
+   ],
+   "images": 7,
+   "fps": 8,
+   "_doc": "joue une fois sous 50% PV ; pieds 8 px au-dessus du bas de la case"
+  }
  }
 }

@@ -8,6 +8,9 @@ import { COLORS } from '../scenes/palette';
 const REPOS_FPS = 3;
 const COURSE_FPS = 12;
 const REPOS_CYCLE = [0, 1, 2, 1];
+// en l'air : images de la course reutilisees (2 = genou leve pour la montee, 4 = jambes repliees pour la chute)
+const SAUT_IMG = 2;
+const CHUTE_IMG = 4;
 
 export function createSidePixelHero(color: number, isLocal: boolean) {
   const frames = getHeroSideFrames() as HeroSideFrames;
@@ -25,8 +28,9 @@ export function createSidePixelHero(color: number, isLocal: boolean) {
     face: (dir: number) => {
       sprite.scale.x = dir < 0 ? -1 : 1;
     },
-    animate: (moving: boolean, airborne: boolean, time: number, _attackPulse = 0) => {
-      if (moving && !airborne) sprite.texture = frames.course[Math.floor(time * COURSE_FPS) % frames.course.length];
+    animate: (moving: boolean, airborne: boolean, time: number, _attackPulse = 0, vy = 0) => {
+      if (airborne) sprite.texture = frames.course[vy < 0 ? SAUT_IMG : CHUTE_IMG];
+      else if (moving) sprite.texture = frames.course[Math.floor(time * COURSE_FPS) % frames.course.length];
       else sprite.texture = frames.repos[REPOS_CYCLE[Math.floor(time * REPOS_FPS) % REPOS_CYCLE.length]];
       shadow.alpha = airborne ? 0 : 1;
     }

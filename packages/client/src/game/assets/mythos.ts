@@ -21,8 +21,8 @@ export interface HeroFrames {
 
 // ennemis en sprites (labyrinthe, vue de dessus) ; une seule ligne = vers le bas
 export interface EnemyFrames {
-  squelette: { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; mort: Texture[] };
-  minotaure: { marche: Record<HeroDir, Texture[]>; repos: Texture[]; frappe: Texture[]; mort: Texture[] };
+  squelette: { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; touche: Record<HeroDir, Texture[]>; mort: Texture[] };
+  minotaure: { marche: Record<HeroDir, Texture[]>; repos: Texture[]; frappe: Texture[]; touche: Record<HeroDir, Texture[]>; enrage: Record<HeroDir, Texture[]>; mort: Texture[] };
 }
 // villageois de decor : 8 couleurs, marche 4 images par direction, repos = image 0
 export const VILLAGER_COLORS = ['blanc', 'bleu', 'brun', 'gris', 'ocre', 'olive', 'rouge', 'safran'] as const;
@@ -92,7 +92,7 @@ async function loadAll(): Promise<boolean> {
   const decorUrls = (Object.keys(DECOR_SIZES) as DecorName[]).map((n) => `${BASE}/decor/${n}.png`);
   const solUrls = SOL_NAMES.map((n) => `${BASE}/sols/${n}.png`);
   const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort'].map((n) => `${BASE}/heros/${n}.png`);
-  const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort'];
+  const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'squelette_top_touche', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort', 'minotaure_top_touche', 'minotaure_top_enrage'];
   const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
   const villagerKeys = VILLAGER_COLORS.flatMap((c) => [villagerKey(c), ...VILLAGER_ACCESSORIES.map((a) => villagerKey(c, a))]);
   const villagerUrls = villagerKeys.map(villagerUrl);
@@ -125,12 +125,16 @@ async function loadAll(): Promise<boolean> {
       squelette: {
         marche: byDir(e('squelette_top'), 48, 48, range(4)),
         attaque: byDir(e('squelette_top_attaque'), 64, 56, range(4)),
+        touche: byDir(e('squelette_top_touche'), 56, 52, range(5)),
         mort: cut(e('squelette_top_mort'), 64, 48, 0, range(6))
       },
       minotaure: {
         marche: byDir(e('minotaure_top_marche'), 112, 104, range(4)),
         repos: cut(e('minotaure_top_repos'), 112, 104, 0, range(4)),
         frappe: cut(e('minotaure_top_frappe'), 120, 112, 0, range(6)),
+        touche: byDir(e('minotaure_top_touche'), 112, 104, range(5)),
+        // enrage : cases 120x120 avec 8 px sous les pieds (la hache descend plus bas)
+        enrage: byDir(e('minotaure_top_enrage'), 120, 120, range(7)),
         mort: cut(e('minotaure_top_mort'), 120, 104, 0, range(7))
       }
     };

@@ -265,6 +265,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       let hasteTimer = 0;
       let cameraShake = 0;
       let pendingRespawn = false;
+      let dyingTimer = 0;
+      const DEATH_ANIM_SECONDS = 1.5;
       let potionCooldown = 0;
       const activeCds: Record<string, number> = {};
       let shieldBuffTimer = 0;
@@ -457,6 +459,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
         if (stateRef.current.hp <= 0) {
           pendingRespawn = true;
+          // animation de mort avant le retour a l'Agora (le monde se fige pendant ce temps)
+          dyingTimer = DEATH_ANIM_SECONDS;
+          iFrames = 99;
+          hero.die(performance.now() / 1000);
           return;
         }
         syncUi(false);
@@ -950,6 +956,11 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         (window as unknown as { __zone?: (id: ZoneId) => void }).__zone = (id) => loadZone(id);
         (window as unknown as { __pos?: () => { x: number; y: number } }).__pos = () => ({ x: player.x, y: player.y });
         (window as unknown as { __anim?: () => string }).__anim = () => debugHeroAnim;
+        // frapper un ennemi de la zone (captures : animations touche / enrage / mort)
+        (window as unknown as { __hitEnemy?: (type: string, dmg: number) => void }).__hitEnemy = (type, dmg) => {
+          const e = enemies.find((en) => en.alive && en.type === type);
+          if (e) damageEnemy(e, dmg);
+        };
       }
 
       const syncOthers = (mode: ViewMode, time: number) => {
@@ -995,8 +1006,15 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         const mode = zone.viewMode;
         const stats = getComputedStats(stateRef.current);
 
+        if (dyingTimer > 0) {
+          dyingTimer -= dt;
+          hero.animate(false, false, time);
+          if (dyingTimer > 0) return;
+        }
+
         if (pendingRespawn) {
           pendingRespawn = false;
+          hero.revive();
           const goldLost = Math.floor(stateRef.current.gold * 0.15);
           const xpLost = Math.min(stateRef.current.xp, Math.floor(xpRequiredForLevel(stateRef.current.level) * 0.25));
           stateRef.current.gold = Math.max(0, stateRef.current.gold - goldLost);
@@ -1535,8 +1553,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           inter.update(time, done, near, sealed);
         }
 
-        if (pendingRespawn) {
+        if (pendingRespawn && dyingTimer <= 0) {
           pendingRespawn = false;
+          hero.revive();
           const goldLost = Math.floor(stateRef.current.gold * 0.15);
           const xpLost = Math.min(stateRef.current.xp, Math.floor(xpRequiredForLevel(stateRef.current.level) * 0.25));
           stateRef.current.gold = Math.max(0, stateRef.current.gold - goldLost);
@@ -1557,7 +1576,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         const airborne = mode === 'side-view' && !player.isGrounded;
         hero.setView(mode);
         hero.face(player.vx);
-        hero.animate(moving, airborne, time);
+        hero.animate(moving, airborne, time, player.vy);
         hero.container.position.set(player.x, player.y);
         syncOthers(mode, time);
         // etiquette du heros remontee au-dessus de celle d'un PNJ tout proche (sinon les noms se chevauchent)

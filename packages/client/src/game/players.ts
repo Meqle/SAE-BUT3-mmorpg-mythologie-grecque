@@ -15,9 +15,11 @@ export interface HeroSprite {
   setView: (mode: ViewMode) => void;
   face: (dx: number) => void;
   aimAngle: (angle: number) => void;
-  animate: (moving: boolean, airborne: boolean, time: number) => void;
+  animate: (moving: boolean, airborne: boolean, time: number, vy?: number) => void;
   setHitFlash: (active: boolean) => void;
   pulseAttack: () => void;
+  die: (time: number) => void;
+  revive: () => void;
 }
 
 function createLabel(name: string, isLocal: boolean): Text {
@@ -51,6 +53,7 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
   container.addChild(bodyWrap, label);
   let mode: ViewMode = 'top-down';
   let attackPulse = 0;
+  let deathStart = -1;
 
   const hero: HeroSprite = {
     container,
@@ -71,13 +74,32 @@ export function createHero(name: string, color: number, isLocal: boolean, heroCl
     aimAngle: (angle) => {
       above.setAngle(angle);
     },
-    animate: (moving, airborne, time) => {
+    animate: (moving, airborne, time, vy = 0) => {
+      if (deathStart >= 0 && !(mode === 'top-down' && pixel)) {
+        // pas d'images de mort de profil (ni vectorielles) : le heros bascule et s'efface
+        const t = Math.min(1, (time - deathStart) / 0.6);
+        bodyWrap.rotation = (mode === 'side-view' ? -1 : 1) * t * Math.PI / 2;
+        bodyWrap.alpha = 1 - t * 0.6;
+        return;
+      }
       if (attackPulse > 0) attackPulse = Math.max(0, attackPulse - 0.11);
       if (mode === 'top-down') above.animate(moving, time, attackPulse);
+      else if (sidePixel) sidePixel.animate(moving, airborne, time, attackPulse, vy);
       else side.animate(moving, airborne, time, attackPulse);
     },
     setHitFlash: (active) => {
       bodyWrap.tint = active ? 0xffb4b4 : 0xffffff;
+    },
+    die: (time) => {
+      deathStart = time;
+      bodyWrap.tint = 0xffffff;
+      pixel?.die(time);
+    },
+    revive: () => {
+      deathStart = -1;
+      bodyWrap.rotation = 0;
+      bodyWrap.alpha = 1;
+      pixel?.revive();
     },
     pulseAttack: () => {
       attackPulse = 1;
