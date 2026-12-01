@@ -23,7 +23,12 @@ export interface HeroFrames {
 export interface EnemyFrames {
   squelette: { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; touche: Record<HeroDir, Texture[]>; mort: Texture[] };
   minotaure: { marche: Record<HeroDir, Texture[]>; repos: Texture[]; frappe: Texture[]; touche: Record<HeroDir, Texture[]>; enrage: Record<HeroDir, Texture[]>; mort: Texture[] };
+  // monstres P16 (cases 80x72) : marche/vol, attaque, mort ; sideMort = mort de profil (zones en vue de cote)
+  autres: Record<string, MonsterFrames>;
 }
+export interface MonsterFrames { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; mort: Texture[]; sideMort?: Texture[] }
+// nom du fichier -> nombre d'images de la mort de profil (0 = pas de vue de cote)
+export const MONSTER_SHEETS: Record<string, number> = { satyre: 0, harpie: 6 };
 // villageois de decor : 8 couleurs, marche 4 images par direction, repos = image 0
 export const VILLAGER_COLORS = ['blanc', 'bleu', 'brun', 'gris', 'ocre', 'olive', 'rouge', 'safran'] as const;
 export type VillagerColor = (typeof VILLAGER_COLORS)[number];
@@ -103,7 +108,8 @@ async function loadAll(): Promise<boolean> {
   const classNames = Object.values(HERO_CLASS_SHEETS).flatMap((c) => [`hero_${c}_top`, `hero_${c}_top_attaque`, `hero_${c}_top_mort`, ...['repos', 'course', 'attaque', 'mort'].map((a) => `hero_${c}_side_${a}`)]);
   const heroUrls = ['hero_top', 'hero_top_attaque', 'hero_top_mort', ...classNames].map((n) => `${BASE}/heros/${n}.png`);
   const enemyNames = ['squelette_top', 'squelette_top_attaque', 'squelette_top_mort', 'squelette_top_touche', 'minotaure_top_marche', 'minotaure_top_repos', 'minotaure_top_frappe', 'minotaure_top_mort', 'minotaure_top_touche', 'minotaure_top_enrage'];
-  const enemyUrls = enemyNames.map((n) => `${BASE}/ennemis/${n}.png`);
+  const monsterNames = Object.entries(MONSTER_SHEETS).flatMap(([m, side]) => [`${m}_top`, `${m}_top_attaque`, `${m}_top_mort`, ...(side ? [`${m}_side_mort`] : [])]);
+  const enemyUrls = [...enemyNames, ...monsterNames].map((n) => `${BASE}/ennemis/${n}.png`);
   const villagerKeys = VILLAGER_COLORS.flatMap((c) => [villagerKey(c), ...VILLAGER_ACCESSORIES.map((a) => villagerKey(c, a))]);
   const villagerUrls = villagerKeys.map(villagerUrl);
   const kindPairs = PNJ_KINDS.flatMap((k) => VILLAGER_COLORS.map((c) => [k, c] as const));
@@ -169,7 +175,18 @@ async function loadAll(): Promise<boolean> {
         // enrage : cases 120x120 avec 8 px sous les pieds (la hache descend plus bas)
         enrage: byDir(e('minotaure_top_enrage'), 120, 120, range(7)),
         mort: cut(e('minotaure_top_mort'), 120, 104, 0, range(7))
-      }
+      },
+      autres: Object.fromEntries(
+        Object.entries(MONSTER_SHEETS).map(([m, side]) => [
+          m,
+          {
+            marche: byDir(e(`${m}_top`), 80, 72, range(4)),
+            attaque: byDir(e(`${m}_top_attaque`), 80, 72, range(4)),
+            mort: cut(e(`${m}_top_mort`), 80, 72, 0, range(4)),
+            ...(side ? { sideMort: cut(e(`${m}_side_mort`), 80, 72, 0, range(side)) } : {})
+          }
+        ])
+      )
     };
     heroSide = {
       repos: cut(loaded[`${BASE}/heros/hero_side_repos.png`], 64, 48, 0, range(5)),

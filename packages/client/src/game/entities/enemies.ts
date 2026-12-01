@@ -223,7 +223,14 @@ export interface EnemyEntity {
 }
 
 // --- ennemis en sprites pixel art (squelette, minotaure en vue de dessus) ---
-type SpriteKind = 'squelette' | 'minotaure';
+type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie';
+const MONSTRES = ['satyre', 'harpie'] as const;
+const isMonstre = (k: SpriteKind): k is (typeof MONSTRES)[number] => (MONSTRES as readonly string[]).includes(k);
+// monstres qui existent aussi en vue de cote (une seule ligne, retournee par body.scale.x)
+const SIDE_KINDS: SpriteKind[] = ['harpie'];
+const MO_WALK_FPS = 8;
+const MO_ATK_FPS = 12;
+const MO_DEATH_FPS = 8;
 interface EnemyRig {
   kind: SpriteKind;
   sprite: Sprite;
@@ -237,10 +244,11 @@ interface EnemyRig {
   prevFlash: number;
   prevState: EnemyEntity['state'];
   hide: Container[]; // barre de vie, nom, telegraphe : caches pendant la mort
+  side: boolean; // vue de cote : toujours la ligne 'droite', retournee par body.scale.x
 }
 // pieds du sprite sous le centre de collision, et hauteur de la barre de vie
-const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24 };
-const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -42, minotaure: -88 };
+const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12 };
+const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -42, minotaure: -88, satyre: -56, harpie: -62 };
 const SQ_WALK_FPS = 8;
 const SQ_ATK_FPS = 12;
 const SQ_DEATH_FPS = 8;
@@ -256,8 +264,11 @@ const MI_RAGE_TINT = 0xffd6cc; // phase enragee : teinte rouge legere
 const dirOf = (dx: number, dy: number): HeroDir => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'droite' : 'gauche') : dy > 0 ? 'bas' : 'haut');
 
 function spriteKind(type: EnemyType, mode: ViewMode): SpriteKind | null {
-  if (mode !== 'top-down' || !getEnemyFrames()) return null;
-  return type === 'squelette' || type === 'minotaure' ? type : null;
+  if (!getEnemyFrames()) return null;
+  const k = (type === 'squelette' || type === 'minotaure' || (MONSTRES as readonly string[]).includes(type) ? type : null) as SpriteKind | null;
+  if (!k) return null;
+  if (mode === 'top-down') return k;
+  return SIDE_KINDS.includes(k) ? k : null;
 }
 
 function drawEnemyVisual(type: EnemyType, mode: ViewMode): Container {
@@ -387,7 +398,7 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
   let body: Container;
   if (kind) {
     const frames = getEnemyFrames()!;
-    const first = kind === 'squelette' ? frames.squelette.marche.bas[0] : frames.minotaure.repos[0];
+    const first = isMonstre(kind) ? frames.autres[kind].marche.bas[0] : kind === 'squelette' ? frames.squelette.marche.bas[0] : frames.minotaure.repos[0];
     const sprite = new Sprite(first);
     sprite.anchor.set(0.5, 1);
     sprite.y = RIG_FEET[kind];
@@ -466,7 +477,7 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
     barY
   };
   if (kind && rigParts) {
-    entity.rig = { kind, ...rigParts, dir: 'bas', attackStart: -1, deathStart: -1, hurtStart: -1, rageStart: -1, raged: false, prevFlash: 0, prevState: 'patrol', hide: [hpBg, hpFill, label, telegraph] };
+    entity.rig = { kind, ...rigParts, dir: 'bas', attackStart: -1, deathStart: -1, side: mode === 'side-view', hurtStart: -1, rageStart: -1, raged: false, prevFlash: 0, prevState: 'patrol', hide: [hpBg, hpFill, label, telegraph] };
   }
 
   redrawEnemyHp(entity);
@@ -566,6 +577,7 @@ function animateRig(enemy: EnemyEntity, rig: EnemyRig, time: number): void {
   }
   const moving = Math.hypot(enemy.vx, enemy.vy) > 5;
   if (moving) rig.dir = dirOf(enemy.vx, enemy.vy);
+  if (rig.side) rig.dir = 'droite';
   if (enemy.state === 'windup' && rig.prevState !== 'windup') {
     rig.attackStart = time;
     rig.dir = dirOf(Math.cos(enemy.aimAngle), Math.sin(enemy.aimAngle));
@@ -583,7 +595,16 @@ function animateRig(enemy: EnemyEntity, rig: EnemyRig, time: number): void {
 
   let tex = rig.sprite.texture;
   let drop = 0;
-  if (rig.kind === 'squelette') {
+  if (isMonstre(rig.kind)) {
+    // monstres P16 : pas d'images "touche", le clignotement blanc suffit ; la harpie bat des ailes meme a l'arret
+    const m = frames.autres[rig.kind];
+    const f = Math.floor((time - rig.attackStart) * MO_ATK_FPS);
+    if (rig.attackStart >= 0 && f < 4) tex = m.attaque[rig.dir][f];
+    else {
+      rig.attackStart = -1;
+      tex = m.marche[rig.dir][moving || rig.kind === 'harpie' ? Math.floor(time * MO_WALK_FPS) % 4 : 0];
+    }
+  } else if (rig.kind === 'squelette') {
     const f = Math.floor((time - rig.attackStart) * SQ_ATK_FPS);
     if (rig.attackStart >= 0 && f < 4) tex = frames.squelette.attaque[rig.dir][f];
     else {
@@ -629,8 +650,9 @@ export function updateEnemyDeath(enemy: EnemyEntity, time: number): void {
   const rig = enemy.rig;
   if (!rig || rig.deathStart < 0) return;
   const frames = getEnemyFrames()!;
-  const list = rig.kind === 'squelette' ? frames.squelette.mort : frames.minotaure.mort;
-  const fps = rig.kind === 'squelette' ? SQ_DEATH_FPS : MI_DEATH_FPS;
+  const mo = isMonstre(rig.kind) ? frames.autres[rig.kind] : null;
+  const list = mo ? (rig.side && mo.sideMort ? mo.sideMort : mo.mort) : rig.kind === 'squelette' ? frames.squelette.mort : frames.minotaure.mort;
+  const fps = mo ? MO_DEATH_FPS : rig.kind === 'squelette' ? SQ_DEATH_FPS : MI_DEATH_FPS;
   const t = time - rig.deathStart;
   rig.sprite.texture = list[Math.min(list.length - 1, Math.floor(t * fps))];
   rig.sprite.y = RIG_FEET[rig.kind];
