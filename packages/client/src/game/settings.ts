@@ -25,6 +25,8 @@ export interface GameSettings {
   showQuestTracker: boolean;
   showDamageNumbers: boolean;
   soundEnabled: boolean;
+  showPartyPanel: boolean;
+  pvpEnabled: boolean;
 }
 
 export const ACTION_LABELS: Record<ActionKey, string> = {
@@ -81,7 +83,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showMinimap: true,
   showQuestTracker: true,
   showDamageNumbers: true,
-  soundEnabled: true
+  soundEnabled: true,
+  showPartyPanel: true,
+  pvpEnabled: false
 };
 
 const STORAGE_KEY = 'mythologia_settings_v2';
@@ -116,7 +120,9 @@ export function loadSettings(): GameSettings {
       showMinimap: parsed.showMinimap ?? DEFAULT_SETTINGS.showMinimap,
       showQuestTracker: parsed.showQuestTracker ?? DEFAULT_SETTINGS.showQuestTracker,
       showDamageNumbers: parsed.showDamageNumbers ?? DEFAULT_SETTINGS.showDamageNumbers,
-      soundEnabled: parsed.soundEnabled ?? DEFAULT_SETTINGS.soundEnabled
+      soundEnabled: parsed.soundEnabled ?? DEFAULT_SETTINGS.soundEnabled,
+      showPartyPanel: parsed.showPartyPanel ?? DEFAULT_SETTINGS.showPartyPanel,
+      pvpEnabled: parsed.pvpEnabled ?? DEFAULT_SETTINGS.pvpEnabled
     };
   } catch {
     return structuredClone(DEFAULT_SETTINGS);

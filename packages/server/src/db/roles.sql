@@ -42,16 +42,31 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO mythologia_lecture;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO mythologia_app;
 
 -- 2. Données des joueurs : lecture et écriture.
-GRANT INSERT, UPDATE, DELETE ON
-    compte, personnage, instance_objet, progression_quete,
-    guilde, membre_guilde, amitie,
-    session_jeu, victoire_boss, classement_saison,
-    interaction, echange, ligne_echange
-TO mythologia_app;
+DO $$
+DECLARE table_name TEXT;
+BEGIN
+    FOREACH table_name IN ARRAY ARRAY[
+        'compte', 'personnage', 'instance_objet', 'progression_quete',
+        'guilde', 'membre_guilde', 'amitie', 'amitie_compte',
+        'session_jeu', 'victoire_boss', 'classement_saison',
+        'interaction', 'echange', 'ligne_echange'
+    ] LOOP
+        IF to_regclass(format('public.%I', table_name)) IS NOT NULL THEN
+            EXECUTE format('GRANT INSERT, UPDATE, DELETE ON TABLE public.%I TO mythologia_app', table_name);
+        END IF;
+    END LOOP;
+END;
+$$ LANGUAGE plpgsql;
 
 -- 3. Journal : ajout seulement. Même avec une faille dans le serveur,
 --    impossible d'effacer ses traces (en plus du trigger journal_infalsifiable).
-GRANT INSERT ON journal_evenement TO mythologia_app;
+DO $$
+BEGIN
+    IF to_regclass('public.journal_evenement') IS NOT NULL THEN
+        GRANT INSERT ON journal_evenement TO mythologia_app;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
 
 -- 4. Référentiels (objet, classe, divinite, zone, boss, quete, quete_prerequis) :
 --    aucun droit d'écriture. Un joueur ne peut pas, même via une faille,

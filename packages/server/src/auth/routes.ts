@@ -1,7 +1,7 @@
 // API d'authentification : inscription, connexion, compte connecté, déconnexion.
 //
-//   POST /api/auth/register   { email, pseudo, motDePasse }  -> 201 { jeton, compte }
-//   POST /api/auth/login      { identifiant, motDePasse }    -> 200 { jeton, compte }
+//   POST /api/auth/register   { email, pseudo, motDePasse }  -> 201 { compte } + HttpOnly cookie
+//   POST /api/auth/login      { identifiant, motDePasse }    -> 200 { compte } + HttpOnly cookie
 //   GET  /api/auth/me         (en-tête Authorization: Bearer <jeton>) -> 200 { compte }
 //   POST /api/auth/logout     (en-tête Authorization: Bearer <jeton>) -> 204
 import { Router, type NextFunction, type Request, type Response } from 'express';
@@ -11,6 +11,7 @@ import { adresseClient, journaliser } from '../journal/journal.js';
 import { ServiceIndisponible } from '../redis/client.js';
 import { cleEchecs, effacerEchecs, enregistrerEchec, secondesDeBlocage } from '../redis/antiForceBrute.js';
 import { creerSession, sessionActive, supprimerSession } from '../redis/sessions.js';
+import { actualiserPresence, terminerPresence } from '../redis/presence.js';
 import { creerJeton, DUREE_SESSION_SECONDES, lireJeton } from './jeton.js';
 import { hacherMotDePasse, simulerVerification, verifierMotDePasse } from './motDePasse.js';
 
@@ -34,6 +35,27 @@ const schemaConnexion = z.object({
 });
 
 type Compte = NonNullable<Awaited<ReturnType<typeof trouverCompteParId>>>;
+const NOM_COOKIE_SESSION = 'mythologia_session';
+const OPTIONS_COOKIE_SESSION = {
+  httpOnly: true,
+  secure: process.env.COOKIE_SECURE === 'true',
+  sameSite: 'strict' as const,
+  path: '/api',
+  maxAge: DUREE_SESSION_SECONDES * 1000
+};
+
+function jetonCookie(req: Request): string | null {
+  for (const element of (req.headers.cookie ?? '').split(';')) {
+    const [nom, ...valeurs] = element.trim().split('=');
+    if (nom !== NOM_COOKIE_SESSION) continue;
+    try {
+      return decodeURIComponent(valeurs.join('='));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 // Ce qu'on renvoie au client : jamais le hash du mot de passe.
 function comptePublic(compte: Compte) {
@@ -71,7 +93,8 @@ export function erreurPostgres(erreur: unknown): { code?: string; constraint?: s
 // Le compte connecté est ensuite disponible dans res.locals.compteId.
 export function exigerConnexion(req: Request, res: Response, next: NextFunction): void {
   const entete = req.headers.authorization ?? '';
-  const contenu = entete.startsWith('Bearer ') ? lireJeton(entete.slice(7)) : null;
+  const jetonBearer = entete.startsWith('Bearer ') ? entete.slice(7) : null;
+  const contenu = lireJeton(jetonBearer ?? jetonCookie(req) ?? '');
   if (!contenu) {
     res.status(401).json({ erreur: 'Connexion requise ou jeton expiré.' });
     return;
@@ -104,7 +127,9 @@ routeurAuth.post(
     try {
       const compte = await creerCompte({ email, pseudo, motDePasseHash: await hacherMotDePasse(motDePasse) });
       journaliser({ type: 'inscription', compteId: compte.id, adresseIp: adresseClient(req) });
-      res.status(201).json(await reponseAvecJeton(compte));
+      const session = await reponseAvecJeton(compte);
+      res.cookie(NOM_COOKIE_SESSION, session.jeton, OPTIONS_COOKIE_SESSION);
+      res.status(201).json({ compte: session.compte });
     } catch (erreur) {
       const pg = erreurPostgres(erreur);
       if (pg.code === '23505') {
@@ -169,7 +194,8 @@ routeurAuth.post(
     }
     const reponse = await reponseAvecJeton(compte);
     journaliser({ type: 'connexion_reussie', compteId: compte.id, adresseIp });
-    res.json(reponse);
+    res.cookie(NOM_COOKIE_SESSION, reponse.jeton, OPTIONS_COOKIE_SESSION);
+    res.json({ compte: reponse.compte });
   })
 );
 
@@ -186,12 +212,23 @@ routeurAuth.get(
   })
 );
 
+routeurAuth.post(
+  '/presence',
+  exigerConnexion,
+  asynchrone(async (_req, res) => {
+    await actualiserPresence(res.locals.compteId as number, res.locals.jti as string);
+    res.status(204).end();
+  })
+);
+
 // Déconnexion : la session est supprimée de Redis, le jeton ne sert plus à rien.
 routeurAuth.post(
   '/logout',
   exigerConnexion,
   asynchrone(async (req, res) => {
     await supprimerSession(res.locals.jti as string, res.locals.compteId as number);
+    await terminerPresence(res.locals.compteId as number, res.locals.jti as string);
+    res.clearCookie(NOM_COOKIE_SESSION, { ...OPTIONS_COOKIE_SESSION, maxAge: undefined });
     journaliser({ type: 'deconnexion', compteId: res.locals.compteId as number, adresseIp: adresseClient(req) });
     res.status(204).end();
   })

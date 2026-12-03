@@ -1,6 +1,7 @@
 import { GodLore, ServerInfo } from '@greek-myth/shared';
 import { Flame, Play, RotateCcw } from 'lucide-react';
 import { HERO_CLASSES, HeroClassId } from '../../../game/data/classes';
+import type { AccountCharacterSummary } from '../../../game/account';
 import { box, Panel, realmColor } from '../Panel';
 
 interface PlayTabProps {
@@ -10,10 +11,14 @@ interface PlayTabProps {
   server: ServerInfo;
   hasSave: boolean;
   savedLevel?: number;
+  accountError: string;
+  characters: AccountCharacterSummary[];
+  selectedCharacterId: number | null;
+  onSelectCharacter: (id: number) => void;
   onEnterGame: (forceNew: boolean) => void;
 }
 
-export function PlayTab({ heroName, heroClass, god, server, hasSave, savedLevel, onEnterGame }: PlayTabProps) {
+export function PlayTab({ heroName, heroClass, god, server, hasSave, savedLevel, accountError, characters, selectedCharacterId, onSelectCharacter, onEnterGame }: PlayTabProps) {
   const canPlay = heroName.trim().length > 0;
   const cls = HERO_CLASSES[heroClass];
 
@@ -43,7 +48,17 @@ export function PlayTab({ heroName, heroClass, god, server, hasSave, savedLevel,
         </div>
       </div>
 
+      {characters.length > 0 && (
+        <label style={{ display: 'grid', gap: 5, marginBottom: 12, color: '#cbd5e1', fontSize: 9 }}>
+          PERSONNAGE DU COMPTE
+          <select value={selectedCharacterId ?? ''} onChange={(event) => onSelectCharacter(Number(event.target.value))} style={{ width: '100%', padding: '8px 9px', border: '1px solid #53667c', borderRadius: 3, background: '#101a28', color: '#f1f5f9', font: '12px Outfit, sans-serif' }}>
+            {characters.map((character) => <option key={character.id} value={character.id}>{character.heroName} · Niv. {character.level}</option>)}
+          </select>
+        </label>
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {accountError && <div role="alert" style={{ color: '#fecaca', font: '11px Outfit, sans-serif', padding: '7px 9px', border: '1px solid #7f1d1d', borderRadius: 3, background: '#351b24' }}>{accountError}</div>}
         <button
           onClick={() => onEnterGame(false)}
           disabled={!canPlay}

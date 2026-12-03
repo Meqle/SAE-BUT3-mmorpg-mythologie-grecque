@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import type { CombatVisualEvent } from '@greek-myth/shared';
 import { brazierTexture, mythosReady } from '../assets/mythos';
 import type { ZoneInteractable } from '../data/zones';
 import { COLORS } from '../scenes/palette';
@@ -16,6 +17,7 @@ export interface Projectile {
   color: number;
   style: 'arrow' | 'orb' | 'wave' | 'feather' | 'fireball' | 'venom';
   piercing?: boolean;
+  visualOnly?: boolean;
   hitIds: Set<string>;
 }
 
@@ -28,6 +30,7 @@ export interface HazardZone {
   damage: number;
   color: number;
   triggered: boolean;
+  visualOnly?: boolean;
 }
 
 export interface SlashFx {
@@ -63,7 +66,7 @@ export interface FloatingTextItem {
   maxLife: number;
 }
 
-export function createCombatFxLayer() {
+export function createCombatFxLayer(onVisual?: (event: CombatVisualEvent) => void) {
   const container = new Container();
   const gfx = new Graphics();
   const textLayer = new Container();
@@ -96,14 +99,17 @@ export function createCombatFxLayer() {
 
   const spawnSlash = (x: number, y: number, angle: number, radius: number, color: number, kind: SlashFx['kind'] = 'arc') => {
     slashes.push({ x, y, angle, radius, color, life: kind === 'ring' ? 0.36 : 0.22, maxLife: kind === 'ring' ? 0.36 : 0.22, kind });
+    onVisual?.({ kind: 'slash', x, y, angle, radius, color, slashKind: kind });
   };
 
   const spawnProjectile = (p: Omit<Projectile, 'hitIds'>) => {
     projectiles.push({ ...p, hitIds: new Set() });
+    onVisual?.({ kind: 'projectile', ...p });
   };
 
   const spawnHazard = (x: number, y: number, radius: number, delay: number, damage: number, color: number = COLORS.seaLight) => {
     hazards.push({ x, y, radius, delay, maxDelay: delay, damage, color, triggered: false });
+    onVisual?.({ kind: 'hazard', x, y, radius, delay, damage, color });
   };
 
   const spawnLootDrop = (
