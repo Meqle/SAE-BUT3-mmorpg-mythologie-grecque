@@ -279,6 +279,19 @@ SELECT demandeur_id AS personnage_id, destinataire_id AS ami_id FROM amitie WHER
 UNION ALL
 SELECT destinataire_id, demandeur_id FROM amitie WHERE statut = 'acceptee';
 
+-- Account-level friendships survive character deletion and are shared by all characters.
+CREATE TABLE amitie_compte (
+    compte_a_id  INTEGER     NOT NULL REFERENCES compte(id) ON DELETE CASCADE,
+    compte_b_id  INTEGER     NOT NULL REFERENCES compte(id) ON DELETE CASCADE,
+    demandeur_id INTEGER     NOT NULL REFERENCES compte(id) ON DELETE CASCADE,
+    statut       TEXT        NOT NULL DEFAULT 'pending' CHECK (statut IN ('pending','accepted')),
+    date_demande TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (compte_a_id, compte_b_id),
+    CONSTRAINT amitie_compte_ordre CHECK (compte_a_id < compte_b_id),
+    CONSTRAINT amitie_compte_demandeur CHECK (demandeur_id IN (compte_a_id, compte_b_id))
+);
+CREATE INDEX amitie_compte_demandeur_idx ON amitie_compte (demandeur_id, date_demande);
+
 -- ---------------------------------------------------------------------
 -- 3. Activité en jeu
 -- ---------------------------------------------------------------------

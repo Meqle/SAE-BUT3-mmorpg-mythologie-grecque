@@ -197,6 +197,18 @@ export const amitie = pgTable(
   (table) => [primaryKey({ columns: [table.demandeurId, table.destinataireId] })]
 );
 
+export const amitieCompte = pgTable(
+  'amitie_compte',
+  {
+    compteAId: integer('compte_a_id').notNull().references(() => compte.id, { onDelete: 'cascade' }),
+    compteBId: integer('compte_b_id').notNull().references(() => compte.id, { onDelete: 'cascade' }),
+    demandeurId: integer('demandeur_id').notNull().references(() => compte.id, { onDelete: 'cascade' }),
+    statut: text('statut').$type<'pending' | 'accepted'>().notNull().default('pending'),
+    dateDemande: timestamp('date_demande', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [primaryKey({ columns: [table.compteAId, table.compteBId] })]
+);
+
 // Vue : chaque amitié acceptée, dans les deux sens.
 export const vAmis = pgView('v_amis', {
   personnageId: integer('personnage_id').notNull(),

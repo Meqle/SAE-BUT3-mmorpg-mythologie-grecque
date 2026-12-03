@@ -19,6 +19,17 @@ export type GodAffinity = "ZEUS" | "POSEIDON" | "HADES" | "ATHENA" | "ARES" | "A
 
 export type ViewMode = "top-down" | "side-view";
 
+export type ZoneId =
+  | "agora"
+  | "plaines"
+  | "sanctuaire"
+  | "rivage"
+  | "labyrinthe"
+  | "marecages"
+  | "taverne_interieur"
+  | "forge_interieur"
+  | "apothicairerie_interieur";
+
 export interface PlayerPosition {
   x: number;
   y: number;
@@ -37,5 +48,8 @@ export interface PlayerState {
   maxHp: number;
   position: PlayerPosition;
   viewMode: ViewMode;
+  currentZoneId: ZoneId;
   currentRoomId: string;
+  pvpEnabled: boolean;
+  partyId: string | null;
 }

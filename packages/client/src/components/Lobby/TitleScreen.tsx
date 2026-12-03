@@ -7,6 +7,8 @@ import { ServerTab } from './tabs/ServerTab';
 import { HeroTab } from './tabs/HeroTab';
 import { CreditsTab, FriendsTab, OptionsTab } from './tabs/InfoTabs';
 import { useScreen } from '../../game/useScreen';
+import type { AccountCharacterSummary, AccountSummary } from '../../game/account';
+import { AccountModal } from './AccountModal';
 
 interface TitleScreenProps {
   servers: ServerInfo[];
@@ -19,6 +21,13 @@ interface TitleScreenProps {
   heroName: string;
   onChangeHeroName: (name: string) => void;
   onEnterGame: (forceNew: boolean) => void;
+  account: AccountSummary | null;
+  accountError: string;
+  accountCharacters: AccountCharacterSummary[];
+  selectedCharacterId: number | null;
+  onSelectCharacter: (id: number) => void;
+  onAuthenticated: (account: AccountSummary) => void | Promise<void>;
+  onLogout: () => void;
 }
 
 type MenuTab = 'play' | 'serveur' | 'perso' | 'amis' | 'option' | 'credits';
@@ -34,8 +43,11 @@ const MENU: { id: MenuTab; label: string; top: string }[] = [
 
 export function TitleScreen(props: TitleScreenProps) {
   const [tab, setTab] = useState<MenuTab>('play');
+  const [accountOpen, setAccountOpen] = useState(false);
   const { compact } = useScreen();
-  const saved = props.heroName.trim() ? loadGameState(props.heroName) : null;
+  const saved = props.account
+    ? props.accountCharacters.find((character) => character.id === props.selectedCharacterId) ?? null
+    : props.heroName.trim() ? loadGameState(props.heroName) : null;
 
   const content = (
     <>
@@ -47,6 +59,10 @@ export function TitleScreen(props: TitleScreenProps) {
           server={props.selectedServer}
           hasSave={Boolean(saved)}
           savedLevel={saved?.level}
+          accountError={props.accountError}
+          characters={props.accountCharacters}
+          selectedCharacterId={props.selectedCharacterId}
+          onSelectCharacter={props.onSelectCharacter}
           onEnterGame={props.onEnterGame}
         />
       )}
@@ -63,7 +79,7 @@ export function TitleScreen(props: TitleScreenProps) {
           onSelectGod={props.onSelectGod}
         />
       )}
-      {tab === 'amis' && <FriendsTab />}
+      {tab === 'amis' && <FriendsTab account={props.account} onConnect={() => setAccountOpen(true)} />}
       {tab === 'option' && <OptionsTab />}
       {tab === 'credits' && <CreditsTab />}
     </>
@@ -106,10 +122,14 @@ export function TitleScreen(props: TitleScreenProps) {
               </button>
             );
           })}
+          <button onClick={props.account ? props.onLogout : () => setAccountOpen(true)} style={{ flexShrink: 0, padding: '8px 10px', fontFamily: 'Silkscreen, monospace', fontSize: 10, color: '#fef3c7', background: '#263245', border: '2px solid #d4af37', borderRadius: 4, cursor: 'pointer' }}>
+            {props.account ? `SORTIR · ${props.account.pseudo}` : 'COMPTE'}
+          </button>
         </div>
         <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
           <div style={{ width: '100%', maxWidth: 520 }}>{content}</div>
         </div>
+        {accountOpen && !props.account && <AccountModal onAuthenticated={async (account) => { await props.onAuthenticated(account); setAccountOpen(false); }} onClose={() => setAccountOpen(false)} />}
       </div>
     );
   }
@@ -157,6 +177,10 @@ export function TitleScreen(props: TitleScreenProps) {
           );
         })}
 
+        <button onClick={props.account ? props.onLogout : () => setAccountOpen(true)} title={props.account ? `Déconnexion · ${props.account.pseudo}` : 'Compte'} style={{ position: 'absolute', top: '3%', right: '3%', zIndex: 5, padding: '8px 11px', border: '1px solid #d4af37', borderRadius: 4, background: 'rgba(16, 26, 40, 0.92)', color: '#fef3c7', font: '700 10px Silkscreen, monospace', cursor: 'pointer' }}>
+          {props.account ? `SORTIR · ${props.account.pseudo}` : 'COMPTE'}
+        </button>
+
         <div style={{
           position: 'absolute',
           left: '34%',
@@ -169,6 +193,7 @@ export function TitleScreen(props: TitleScreenProps) {
         }}>
           <div style={{ width: '100%', maxHeight: '100%', overflowY: 'auto' }}>{content}</div>
         </div>
+        {accountOpen && !props.account && <AccountModal onAuthenticated={async (account) => { await props.onAuthenticated(account); setAccountOpen(false); }} onClose={() => setAccountOpen(false)} />}
       </div>
     </div>
   );

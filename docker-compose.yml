@@ -8,14 +8,13 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       # Utilisée par la couche base de données (packages/server/src/db)
       # Le serveur utilise le rôle limité mythologia_app (voir packages/server/src/db/roles.sql)
-      DATABASE_URL: postgres://mythologia_app:${POSTGRES_APP_PASSWORD:-mythologia_app}@postgres:5432/${POSTGRES_DB:-mythologia}
+      DATABASE_URL: ${DATABASE_URL:-postgres://mythologia_app:${POSTGRES_APP_PASSWORD:-mythologia_app}@postgres:5432/${POSTGRES_DB:-mythologia}}
       # Secret qui signe les jetons de connexion (à définir dans .env)
       JWT_SECRET: ${JWT_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       # Base en mémoire : sessions, anti force brute, classement en direct
       REDIS_URL: redis://:${REDIS_PASSWORD:-mythologia}@redis:6379
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped
@@ -47,6 +46,7 @@ services:
   # données de départ, données de démo, rôles.
   # Pour tout recréer : docker compose down -v && docker compose up --build
   postgres:
+    profiles: [local-db]
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mythologia}
@@ -98,6 +98,7 @@ services:
   # Sauvegarde immédiate : docker compose run --rm -e SAUVEGARDE_UNE_FOIS=1 sauvegarde
   # Restauration : voir packages/server/src/db/README.md
   sauvegarde:
+    profiles: [local-db]
     image: postgres:16-alpine
     entrypoint: ["sh", "/usr/local/bin/sauvegarde.sh"]
     environment:
