@@ -223,11 +223,13 @@ export interface EnemyEntity {
 }
 
 // --- ennemis en sprites pixel art (squelette, minotaure en vue de dessus) ---
-type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie' | 'automate' | 'serpent_lerne';
-const MONSTRES = ['satyre', 'harpie', 'automate', 'serpent_lerne'] as const;
+type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie' | 'automate' | 'serpent_lerne' | 'centaure';
+const MONSTRES = ['satyre', 'harpie', 'automate', 'serpent_lerne', 'centaure'] as const;
 const isMonstre = (k: SpriteKind): k is (typeof MONSTRES)[number] => (MONSTRES as readonly string[]).includes(k);
 // monstres qui existent aussi en vue de cote (une seule ligne, retournee par body.scale.x)
 const SIDE_KINDS: SpriteKind[] = ['harpie'];
+// boss en sprites (cases 128x128) : ombre plus large
+const BOSS_KINDS: SpriteKind[] = ['centaure'];
 const MO_WALK_FPS = 8;
 const MO_ATK_FPS = 12;
 const MO_DEATH_FPS = 8;
@@ -249,8 +251,8 @@ interface EnemyRig {
 // pieds du sprite sous le centre de collision, et hauteur de la barre de vie
 // echelle d'affichage : le squelette est un peu plus petit que le heros (46 px)
 const RIG_SCALE: Partial<Record<SpriteKind, number>> = { squelette: 0.82 };
-const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12, automate: 12, serpent_lerne: 12 };
-const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62, automate: -64, serpent_lerne: -48 };
+const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12, automate: 12, serpent_lerne: 12, centaure: 16 };
+const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62, automate: -64, serpent_lerne: -48, centaure: -96 };
 const SQ_WALK_FPS = 8;
 const SQ_ATK_FPS = 12;
 const SQ_DEATH_FPS = 8;
@@ -415,7 +417,7 @@ export function createEnemyEntity(spawn: ZoneEnemySpawn, mode: ViewMode): EnemyE
     sprite.scale.set(sc);
     flash.scale.set(sc);
     rigParts = { sprite, flash };
-    shadow.clear().ellipse(1, RIG_FEET[kind] - 2, kind === 'minotaure' ? 34 : 13, kind === 'minotaure' ? 11 : 5).fill({ color: COLORS.shadow, alpha: 0.32 });
+    shadow.clear().ellipse(1, RIG_FEET[kind] - 2, kind === 'minotaure' ? 34 : BOSS_KINDS.includes(kind) ? 30 : 13, kind === 'minotaure' ? 11 : BOSS_KINDS.includes(kind) ? 10 : 5).fill({ color: COLORS.shadow, alpha: 0.32 });
   } else {
     body = drawEnemyVisual(spawn.type, mode);
   }
