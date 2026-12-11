@@ -13,7 +13,7 @@ PostgreSQL reprend aussi ce qui était prévu dans d'autres bases, pour éviter 
 
 | Fichier | Rôle |
 |---|---|
-| `schema.sql` | Crée les 21 tables, leurs contraintes, les triggers et la fonction d'échange |
+| `schema.sql` | Crée les 22 tables, leurs contraintes, les triggers et la fonction d'échange |
 | `referentiels.sql` | **Généré** depuis le code du jeu (`npm run db:synchroniser`) : objets, classes, zones du jeu, quêtes et prérequis. Ne pas modifier à la main |
 | `seed.sql` | Ce qui n'existe que dans la base : 6 divinités, 6 zones de fin de jeu, 6 boss divins et leurs phases |
 | `demo.sql` | Données fictives : 3 joueurs, un échange prêt à tester, une guilde, des amitiés, des quêtes en cours, un extrait de journal |
@@ -39,21 +39,14 @@ docker compose down -v      # supprime aussi les données
 docker compose --profile local-db up -d postgres
 ```
 
-Pour une base existante issue d'une ancienne version, appliquez ces étapes une seule fois avec le
-propriétaire de la base. Les migrations conservent comptes, personnages et inventaires; les
-personnages dans les anciennes zones non prises en charge sont replacés à l'Agora :
+Cette version ne fournit pas de migration complète depuis les anciens schémas. Pour éviter une base
+incomplète, initialisez une base neuve avec les scripts décrits ci-dessous. Ne rejouez pas seulement
+`schema.sql` sur une base existante : cela ne met pas à niveau ses contraintes et ses triggers.
+Sauvegardez toute base existante avant de la remplacer. Si ses données doivent être conservées,
+attendez une migration dédiée avant de mettre à niveau.
 
-```powershell
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U mythologia -d mythologia -v app_password=VOTRE_MOT_DE_PASSE_APP -v lecture_password=VOTRE_MOT_DE_PASSE_LECTURE -f /etc/mythologia/roles.sql
-Get-Content -Raw packages/server/src/db/migrations/20261203_legacy_character_support.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U mythologia -d mythologia
-Get-Content -Raw packages/server/src/db/referentiels.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U mythologia -d mythologia
-Get-Content -Raw packages/server/src/db/migrations/20261203_amitie_compte.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U mythologia -d mythologia
-```
-
-If the roles already exist, skip the first command because `roles.sql` creates them. Apply the
-legacy schema migration, refresh generated references, and apply the account-friends migration in
-that order. Set `JWT_SECRET` to a random secret of at least 32 characters in the game server
-environment before enabling registration.
+Set `JWT_SECRET` to a random secret of at least 32 characters in the game server environment before
+enabling registration.
 
 Se connecter à la base :
 
