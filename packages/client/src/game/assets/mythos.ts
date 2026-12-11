@@ -28,7 +28,7 @@ export interface EnemyFrames {
 }
 export interface MonsterFrames { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; mort: Texture[]; sideMort?: Texture[] }
 // nom du fichier -> nombre d'images de la mort de profil (0 = pas de vue de cote)
-export const MONSTER_SHEETS: Record<string, number> = { satyre: 0, harpie: 6, automate: 0 };
+export const MONSTER_SHEETS: Record<string, number> = { satyre: 0, harpie: 6, automate: 0, serpent_lerne: 0 };
 // taille des cases par monstre (defaut 80x72) : l'automate leve une grande epee
 export const MONSTER_CELL: Record<string, [number, number]> = { automate: [80, 96] };
 // villageois de decor : 8 couleurs, marche 4 images par direction, repos = image 0
