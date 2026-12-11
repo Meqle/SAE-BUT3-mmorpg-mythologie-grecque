@@ -28,7 +28,9 @@ export interface EnemyFrames {
 }
 export interface MonsterFrames { marche: Record<HeroDir, Texture[]>; attaque: Record<HeroDir, Texture[]>; mort: Texture[]; sideMort?: Texture[] }
 // nom du fichier -> nombre d'images de la mort de profil (0 = pas de vue de cote)
-export const MONSTER_SHEETS: Record<string, number> = { satyre: 0, harpie: 6 };
+export const MONSTER_SHEETS: Record<string, number> = { satyre: 0, harpie: 6, automate: 0 };
+// taille des cases par monstre (defaut 80x72) : l'automate leve une grande epee
+export const MONSTER_CELL: Record<string, [number, number]> = { automate: [80, 96] };
 // villageois de decor : 8 couleurs, marche 4 images par direction, repos = image 0
 export const VILLAGER_COLORS = ['blanc', 'bleu', 'brun', 'gris', 'ocre', 'olive', 'rouge', 'safran'] as const;
 export type VillagerColor = (typeof VILLAGER_COLORS)[number];
@@ -187,12 +189,12 @@ async function loadAll(): Promise<boolean> {
       autres: Object.fromEntries(
         Object.entries(MONSTER_SHEETS).map(([m, side]) => [
           m,
-          {
-            marche: byDir(e(`${m}_top`), 80, 72, range(4)),
-            attaque: byDir(e(`${m}_top_attaque`), 80, 72, range(4)),
-            mort: cut(e(`${m}_top_mort`), 80, 72, 0, range(4)),
-            ...(side ? { sideMort: cut(e(`${m}_side_mort`), 80, 72, 0, range(side)) } : {})
-          }
+          (([cw, ch]) => ({
+            marche: byDir(e(`${m}_top`), cw, ch, range(4)),
+            attaque: byDir(e(`${m}_top_attaque`), cw, ch, range(4)),
+            mort: cut(e(`${m}_top_mort`), cw, ch, 0, range(4)),
+            ...(side ? { sideMort: cut(e(`${m}_side_mort`), cw, ch, 0, range(side)) } : {})
+          }))(MONSTER_CELL[m] ?? [80, 72])
         ])
       )
     };

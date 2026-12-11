@@ -223,8 +223,8 @@ export interface EnemyEntity {
 }
 
 // --- ennemis en sprites pixel art (squelette, minotaure en vue de dessus) ---
-type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie';
-const MONSTRES = ['satyre', 'harpie'] as const;
+type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie' | 'automate';
+const MONSTRES = ['satyre', 'harpie', 'automate'] as const;
 const isMonstre = (k: SpriteKind): k is (typeof MONSTRES)[number] => (MONSTRES as readonly string[]).includes(k);
 // monstres qui existent aussi en vue de cote (une seule ligne, retournee par body.scale.x)
 const SIDE_KINDS: SpriteKind[] = ['harpie'];
@@ -249,8 +249,8 @@ interface EnemyRig {
 // pieds du sprite sous le centre de collision, et hauteur de la barre de vie
 // echelle d'affichage : le squelette est un peu plus petit que le heros (46 px)
 const RIG_SCALE: Partial<Record<SpriteKind, number>> = { squelette: 0.82 };
-const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12 };
-const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62 };
+const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12, automate: 12 };
+const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62, automate: -64 };
 const SQ_WALK_FPS = 8;
 const SQ_ATK_FPS = 12;
 const SQ_DEATH_FPS = 8;
