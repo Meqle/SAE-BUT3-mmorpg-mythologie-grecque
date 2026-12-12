@@ -1,4 +1,4 @@
-// Sanctuaire des Six (zone temple_dieux), vue de cote.
+// Panthéon (zone temple_dieux), vue de cote.
 // Les 6 colonnes des dieux sont posees sur un arc de cercle (salle ronde) : celles du bord sont plus petites,
 // plus sombres, plus haut sur le sol et defilent presque comme le mur ; celles du centre sont devant.
 // Decalage de profondeur centre sur chaque objet : quand le heros est devant une colonne, elle est

@@ -597,8 +597,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         const god = stateRef.current.god;
         if (!god || divineLevel(stateRef.current) < LEVEL_DIVINE_POWER) {
           showToast(god
-            ? `Pouvoir divin : niveau de divinité ${LEVEL_DIVINE_POWER} requis (offrandes au Sanctuaire des Six).`
-            : 'Aucun dieu : prenez le portail du Sanctuaire des Six sur l\'Agora.');
+            ? `Pouvoir divin : niveau de divinité ${LEVEL_DIVINE_POWER} requis (offrandes au Panthéon).`
+            : 'Aucun dieu : prenez le portail du Panthéon sur l\'Agora.');
           specialCooldown = 1.5;
           return;
         }

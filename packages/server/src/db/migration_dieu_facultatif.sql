@@ -11,7 +11,7 @@ ALTER TABLE personnage ALTER COLUMN divinite_code DROP NOT NULL;
 
 -- 2. Nouvelle zone : la salle des dieux (le client y sauvegarde la position).
 INSERT INTO zone (code, nom, royaume, niveau_min, zone_sure, mode_vue)
-VALUES ('temple_dieux', 'Sanctuaire des Six', 'olympus', 1, TRUE, 'side-view')
+VALUES ('temple_dieux', 'Le Panthéon', 'olympus', 1, TRUE, 'side-view')
 ON CONFLICT (code) DO NOTHING;
 
 COMMIT;

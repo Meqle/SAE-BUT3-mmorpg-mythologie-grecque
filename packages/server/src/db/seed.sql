@@ -80,7 +80,7 @@ INSERT INTO zone (code, nom, royaume, niveau_min, zone_sure, mode_vue) VALUES
     ('taverne_interieur',        'Taverne des Héros',        'olympus',  1, TRUE,  'top-down'),
     ('forge_interieur',          'Atelier de la Forge',      'olympus',  1, TRUE,  'top-down'),
     ('apothicairerie_interieur', 'Infirmerie de Cassandre',  'olympus',  1, TRUE,  'top-down'),
-    ('temple_dieux',             'Sanctuaire des Six',       'olympus',  1, TRUE,  'side-view'),
+    ('temple_dieux',             'Le Panthéon',              'olympus',  1, TRUE,  'side-view'),
     -- Fin de jeu
     ('temple_athena',            'Temple d''Athéna',         'elysium',  12, FALSE, 'top-down'),
     ('delphes',                  'Sanctuaire de Delphes',    'elysium',  15, FALSE, 'top-down'),

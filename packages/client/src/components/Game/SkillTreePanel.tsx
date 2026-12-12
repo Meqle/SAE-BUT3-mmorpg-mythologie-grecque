@@ -149,7 +149,7 @@ export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTr
           <button
             onClick={() => god && setBranch('god')}
             disabled={!god}
-            title={god ? `Niveau de divinité ${lvl}` : 'Choisissez un dieu au Sanctuaire des Six'}
+            title={god ? `Niveau de divinité ${lvl}` : 'Choisissez un dieu au Panthéon'}
             style={{
               background: branch === 'god' ? GOLD : 'rgba(12, 22, 38, 0.8)',
               color: branch === 'god' ? '#1f3550' : MARBLE,

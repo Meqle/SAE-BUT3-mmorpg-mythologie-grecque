@@ -125,10 +125,10 @@ export const stall = (x: number, y: number, w: number, h: number, variant = 0): 
 // portail de l'Agora vers le temple des dieux (pieds du portail, devant la porte du temple de Poseidon)
 export const TEMPLE_PORTAL = { x: 1200, y: 374 };
 
-// Sanctuaire des Six : salle ronde en vue de cote (plan exporte avec les graphismes : data/temple.json)
+// Panthéon : salle ronde en vue de cote (plan exporte avec les graphismes : data/temple.json)
 const templeDieux: ZoneDefinition = {
   id: 'temple_dieux',
-  name: 'Sanctuaire des Six',
+  name: 'Le Panthéon',
   subtitle: 'Temple des dieux — affinité divine',
   realm: 'olympus',
   viewMode: 'side-view',
@@ -218,7 +218,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         lockedHint: "Ranimez d'abord le Brasero de Prométhée sur la place centrale."
       },
       {
-        // portail du Sanctuaire des Six, sur le parvis du temple : ouvert des le depart
+        // portail du Panthéon, sur le parvis du temple : ouvert des le depart
         id: 'agora_to_temple',
         x: TEMPLE_PORTAL.x - 20,
         y: TEMPLE_PORTAL.y - 22,
@@ -227,7 +227,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         toZone: 'temple_dieux',
         spawnX: 46,
         spawnY: TEMPLE.SOL - PLAYER_HALF,
-        label: 'Sanctuaire des Six'
+        label: 'Le Panthéon'
       },
       {
         id: 'agora_to_taverne',

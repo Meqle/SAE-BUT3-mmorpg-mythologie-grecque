@@ -95,7 +95,7 @@ export function HeroTab({
       <div style={{ ...box, backgroundColor: '#0c1320', padding: '7px 10px', borderLeft: '3px solid #facc15' }}>
         <div style={{ fontSize: 10, fontWeight: 'bold', color: '#facc15' }}>Aucun dieu au départ</div>
         <div style={{ fontSize: 9, color: '#cbd5e1', marginTop: 2 }}>
-          Votre héros naît sans protecteur. Sur l'Agora, prenez le portail du Sanctuaire des Six : offrandes, affinité,
+          Votre héros naît sans protecteur. Sur l'Agora, prenez le portail du Panthéon : offrandes, affinité,
           puis choisissez votre dieu. Plus l'affinité grandit, plus ses pouvoirs se débloquent.
         </div>
       </div>

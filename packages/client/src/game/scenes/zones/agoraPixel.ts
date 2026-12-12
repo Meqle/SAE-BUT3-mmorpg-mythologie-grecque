@@ -700,7 +700,7 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   const walkers = createVillagers();
   depth.push(...walkers.map((w) => w.c));
 
-  // portail du Sanctuaire des Six (4 images en boucle) et ses deux piliers a flamme bleue
+  // portail du Panthéon (4 images en boucle) et ses deux piliers a flamme bleue
   const templeGate = zone.portals.some((p) => p.toZone === 'temple_dieux')
     ? (() => {
         const frames = [1, 2, 3, 4].map((i) => templeTexture(`portail_${i}`));

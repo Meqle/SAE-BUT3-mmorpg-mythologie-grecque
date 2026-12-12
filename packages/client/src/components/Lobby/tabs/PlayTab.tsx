@@ -40,7 +40,7 @@ export function PlayTab({ heroName, heroClass, god, server, hasSave, savedLevel,
           <div style={{ fontSize: 9, color: '#94a3b8', textTransform: 'uppercase' }}>Royaume & Étincelle</div>
           <div style={{ color: realmColor[server.realm], fontSize: 11, fontWeight: 'bold', marginTop: 4 }}>{server.name}</div>
           <div style={{ fontSize: 9, color: god ? god.color : '#94a3b8', marginTop: 3 }}>
-            {god ? `Protégé de ${god.name}` : 'Aucun dieu : rendez-vous au Sanctuaire des Six'}
+            {god ? `Protégé de ${god.name}` : 'Aucun dieu : rendez-vous au Panthéon'}
           </div>
         </div>
       </div>

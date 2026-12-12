@@ -1,5 +1,5 @@
 // Cinematique de la premiere arrivee au temple des dieux (vue isometrique, ~7 s) :
-// la camera descend vers la porte du temple, titre « Sanctuaire des Six », fondu blanc -> salle des dieux.
+// la camera descend vers la porte du temple, titre « Le Panthéon », fondu blanc -> salle des dieux.
 // Images : public/assets/mythos/temple/cinematique (montage P30 : fond, ile du temple detouree, nuages).
 // Clic, Entree ou Echap : passer.
 import { useEffect, useRef } from 'react';
@@ -54,7 +54,7 @@ export function TempleCinematic({ onEnd }: { onEnd: () => void }) {
       <div style={{ position: 'relative', width: 'min(520px, 86vw)', aspectRatio: '409 / 59', animation: `tc-titre ${DUREE}ms ease-out forwards` }}>
         <img src="/assets/mythos/temple/ui/cartouche_titre.png" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cinzel, serif', fontWeight: 700, fontSize: 'min(26px, 5.5vw)', color: '#1f1a14', letterSpacing: 1 }}>
-          Sanctuaire des Six
+          Le Panthéon
         </div>
       </div>
       </div>
