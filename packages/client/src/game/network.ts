@@ -12,7 +12,7 @@ import {
 interface ConnectionOptions {
   roomId: string;
   username: string;
-  god: GodAffinity;
+  god: GodAffinity | null;
   getViewMode: () => ViewMode;
   onStatus: (status: string) => void;
 }

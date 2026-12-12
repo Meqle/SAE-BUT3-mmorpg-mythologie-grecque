@@ -6,7 +6,7 @@ import { box, Panel, realmColor } from '../Panel';
 interface PlayTabProps {
   heroName: string;
   heroClass: HeroClassId;
-  god: GodLore;
+  god: GodLore | null; // dieu actif de la sauvegarde (null = pas encore de dieu)
   server: ServerInfo;
   hasSave: boolean;
   savedLevel?: number;
@@ -39,7 +39,9 @@ export function PlayTab({ heroName, heroClass, god, server, hasSave, savedLevel,
         <div style={{ ...box, padding: 10 }}>
           <div style={{ fontSize: 9, color: '#94a3b8', textTransform: 'uppercase' }}>Royaume & Étincelle</div>
           <div style={{ color: realmColor[server.realm], fontSize: 11, fontWeight: 'bold', marginTop: 4 }}>{server.name}</div>
-          <div style={{ fontSize: 9, color: god.color, marginTop: 3 }}>{god.name} ({god.passiveBonus})</div>
+          <div style={{ fontSize: 9, color: god ? god.color : '#94a3b8', marginTop: 3 }}>
+            {god ? `Protégé de ${god.name}` : 'Aucun dieu : rendez-vous au Sanctuaire des Six'}
+          </div>
         </div>
       </div>
 

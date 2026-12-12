@@ -74,7 +74,7 @@ export function InventoryModal({
 
   const stats = getComputedStats(state);
   const cls = HERO_CLASSES[state.heroClass];
-  const god = GODS_LORE[state.god];
+  const god = state.god ? GODS_LORE[state.god] : { name: 'Sans dieu', color: '#94a3b8' };
 
   const equippedBySlot = (slot: EquipSlot, index = 0): ItemDef | null => {
     const matches = state.inventory

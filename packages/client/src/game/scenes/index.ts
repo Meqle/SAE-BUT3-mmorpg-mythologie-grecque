@@ -1,5 +1,5 @@
 import { Container } from 'pixi.js';
-import { ViewMode } from '@greek-myth/shared';
+import type { GodAffinity, ViewMode } from '@greek-myth/shared';
 import type { ZoneDefinition } from '../data/zones';
 import { View } from '../camera';
 import { createSideView } from './sideView';
@@ -14,6 +14,10 @@ export interface Scene {
   depth?: Container[];
   // liberation des ressources propres a la scene (textures generees)
   destroy?: () => void;
+  // temple des dieux : hologramme du dieu devant la colonne proche, rayon sur le dieu actif, eclat
+  setFocus?: (key: string | null) => void;
+  setActiveGod?: (god: GodAffinity | null) => void;
+  pulse?: (god: GodAffinity) => void;
 }
 
 export function createScene(mode: ViewMode): Scene {

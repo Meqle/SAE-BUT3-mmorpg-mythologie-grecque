@@ -1,9 +1,12 @@
 import LABY from './labyrinthe.json';
+import TEMPLE from './temple.json';
+import { GODS_LORE } from '@greek-myth/shared';
+import type { GodAffinity } from '@greek-myth/shared';
 import { MAPS, GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, PLAYER_HALF, PLAYER_SPEED } from '@greek-myth/shared';
 import type { MoveInput, MovingBody, Rect, ViewMode } from '@greek-myth/shared';
 import { ALTAR, AGORA_EDGE_SPAWN, AGORA_NPC, AGORA_SPAWN, AGORA_H, AGORA_PROPS, AGORA_W, AGORA_WATER, AVENUE_EO, doorX, FORGE, INFIRMERIE, propFootprints, TAVERNE } from './agoraLayout';
 
-export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur';
+export type ZoneId = 'agora' | 'plaines' | 'sanctuaire' | 'rivage' | 'labyrinthe' | 'marecages' | 'taverne_interieur' | 'forge_interieur' | 'apothicairerie_interieur' | 'temple_dieux';
 
 export type ZoneSolidLook =
   | 'column'
@@ -45,7 +48,7 @@ export interface ZoneNpcPlacement {
   y: number;
 }
 
-export type InteractableKind = 'brasero' | 'bronze' | 'herb' | 'stele' | 'trial_stele' | 'chest' | 'workbench';
+export type InteractableKind = 'brasero' | 'bronze' | 'herb' | 'stele' | 'trial_stele' | 'chest' | 'workbench' | 'god_column' | 'offering_altar';
 
 export interface ChestSealRequirement {
   zoneId: ZoneId;
@@ -119,7 +122,56 @@ const rock = (cx: number, cy: number, w = 52, h = 40): ZoneSolid => ({ x: cx - w
 const ruin = (x: number, y: number, w: number, h: number): ZoneSolid => ({ x, y, w, h, look: 'ruin' });
 export const stall = (x: number, y: number, w: number, h: number, variant = 0): ZoneSolid => ({ x, y, w, h, look: 'stall', variant });
 
+// portail de l'Agora vers le temple des dieux (pieds du portail, devant la porte du temple de Poseidon)
+export const TEMPLE_PORTAL = { x: 1200, y: 374 };
+
+// Sanctuaire des Six : salle ronde en vue de cote (plan exporte avec les graphismes : data/temple.json)
+const templeDieux: ZoneDefinition = {
+  id: 'temple_dieux',
+  name: 'Sanctuaire des Six',
+  subtitle: 'Temple des dieux — affinité divine',
+  realm: 'olympus',
+  viewMode: 'side-view',
+  recommendedLevel: 'Zone sûre',
+  safeZone: true,
+  pixelArt: true,
+  viewHeight: TEMPLE.H,
+  width: TEMPLE.W,
+  height: TEMPLE.H,
+  cameraMargin: 0,
+  defaultSpawn: { x: 46, y: TEMPLE.SOL - PLAYER_HALF },
+  solids: [{ x: 0, y: TEMPLE.SOL, w: TEMPLE.W, h: TEMPLE.H - TEMPLE.SOL, look: 'wall' }],
+  portals: [
+    {
+      id: 'temple_to_agora',
+      x: 0,
+      y: TEMPLE.SOL - 56,
+      w: 30,
+      h: 56,
+      toZone: 'agora',
+      spawnX: TEMPLE_PORTAL.x,
+      spawnY: TEMPLE_PORTAL.y + 30,
+      label: "Sortir : Cité de l'Agora"
+    }
+  ],
+  npcs: [],
+  interactables: [
+    ...TEMPLE.colonnes.map((c): ZoneInteractable => ({
+      id: `colonne_${c.dieu.toLowerCase()}`,
+      targetId: c.dieu,
+      label: `Colonne de ${GODS_LORE[c.dieu as GodAffinity].name}`,
+      kind: 'god_column',
+      x: c.x,
+      y: TEMPLE.SOL - PLAYER_HALF,
+      radius: 12
+    })),
+    { id: 'autel_offrande', targetId: 'autel', label: "Autel d'offrande", kind: 'offering_altar', x: TEMPLE.autel.x, y: TEMPLE.SOL - PLAYER_HALF, radius: 12 }
+  ],
+  spawns: []
+};
+
 export const ZONES: Record<ZoneId, ZoneDefinition> = {
+  temple_dieux: templeDieux,
   agora: {
     id: 'agora',
     name: "Cité de l'Agora",
@@ -164,6 +216,18 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         label: "Rivage d'Égée",
         requiredQuestCompleted: 'mq_1_etincelle',
         lockedHint: "Ranimez d'abord le Brasero de Prométhée sur la place centrale."
+      },
+      {
+        // portail du Sanctuaire des Six, sur le parvis du temple : ouvert des le depart
+        id: 'agora_to_temple',
+        x: TEMPLE_PORTAL.x - 20,
+        y: TEMPLE_PORTAL.y - 22,
+        w: 40,
+        h: 22,
+        toZone: 'temple_dieux',
+        spawnX: 46,
+        spawnY: TEMPLE.SOL - PLAYER_HALF,
+        label: 'Sanctuaire des Six'
       },
       {
         id: 'agora_to_taverne',

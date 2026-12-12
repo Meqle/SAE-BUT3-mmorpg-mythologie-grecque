@@ -9,6 +9,8 @@ import { placeLayer, View } from '../../camera';
 import type { Scene } from '../index';
 import { COLORS } from '../palette';
 import { decorTexture, getVillagerFrames, solTexture, type VillagerAccessory } from '../../assets/mythos';
+import { templeTexture } from '../../assets/temple';
+import { TEMPLE_PORTAL } from '../../data/zones';
 import { DECOR_SIZES } from '../../data/mythosSizes';
 import {
   AGORA_GROUND,
@@ -466,7 +468,7 @@ function portalVisual(portal: ZonePortal) {
     glow.ellipse(0, 0, 18, portal.h / 3).fill({ color: COLORS.sun, alpha: 0.18 });
   }
   const label = isDoor
-    ? makeDoorLabel(portal.label, cx, portal.y - 52)
+    ? makeDoorLabel(portal.label, cx, portal.y - (portal.toZone === 'temple_dieux' ? 84 : 52))
     : makeDoorLabel(portal.label, cx + (cx < AGORA_W / 2 ? 70 : -70), portal.y - 8);
   return { glow, label };
 }
@@ -698,6 +700,30 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
   const walkers = createVillagers();
   depth.push(...walkers.map((w) => w.c));
 
+  // portail du Sanctuaire des Six (4 images en boucle) et ses deux piliers a flamme bleue
+  const templeGate = zone.portals.some((p) => p.toZone === 'temple_dieux')
+    ? (() => {
+        const frames = [1, 2, 3, 4].map((i) => templeTexture(`portail_${i}`));
+        const gate = new Sprite(frames[0]);
+        gate.anchor.set(0.5, 1);
+        gate.position.set(TEMPLE_PORTAL.x, TEMPLE_PORTAL.y);
+        gate.zIndex = TEMPLE_PORTAL.y;
+        const piliers = [-44, 44].map((dx, i) => {
+          const p = new Sprite(templeTexture(`pilier_${i + 1}`));
+          p.anchor.set(0.5, 1);
+          p.position.set(TEMPLE_PORTAL.x + dx, TEMPLE_PORTAL.y - 2);
+          p.zIndex = TEMPLE_PORTAL.y - 2;
+          return p;
+        });
+        const halo = new Graphics();
+        for (let r = 46; r > 0; r -= 8) halo.ellipse(TEMPLE_PORTAL.x, TEMPLE_PORTAL.y - 40, r * 0.7, r).fill({ color: 0x9fd8ff, alpha: 0.04 });
+        halo.blendMode = 'add';
+        back.addChild(halo);
+        depth.push(gate, ...piliers);
+        return { gate, frames, piliers, halo };
+      })()
+    : null;
+
   const portals = zone.portals.map(portalVisual);
   back.addChild(...portals.map((p) => p.glow));
   front.addChild(...portals.map((p) => p.label));
@@ -751,6 +777,11 @@ export function createAgoraPixelScene(zone: ZoneDefinition): Scene {
       portals.forEach((p, i) => {
         p.glow.alpha = 0.7 + Math.sin(time * 2.6 + i) * 0.3;
       });
+      if (templeGate) {
+        templeGate.gate.texture = templeGate.frames[Math.floor(time * 6) % 4];
+        templeGate.piliers.forEach((p, i) => { p.texture = templeTexture(`pilier_${((Math.floor(time * 4) + i) % 2) + 1}`); });
+        templeGate.halo.alpha = 0.7 + Math.sin(time * 2) * 0.3;
+      }
       motes.forEach((m, i) => {
         m.position.set(Math.round((i * 223 + time * 14) % AGORA_W), Math.round((i * 151 + Math.sin(time + i) * 26) % AGORA_H));
         m.alpha = 0.35 + Math.sin(time * 2.5 + i) * 0.25;

@@ -328,6 +328,8 @@ export function createInteractableSprite(def: ZoneInteractable, viewMode?: strin
   const flatBench = def.kind === 'workbench' && viewMode === 'side-view';
   const container = new Container();
   container.position.set(def.x, def.y);
+  // temple des dieux : colonnes et autel sont dessines par la scene (profondeur, hologrammes)
+  if (def.kind === 'god_column' || def.kind === 'offering_altar') return { def, container, update: () => {} };
 
   const ring = new Graphics();
   const base = new Graphics();

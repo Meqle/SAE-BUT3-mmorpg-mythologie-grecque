@@ -1,5 +1,6 @@
 import type { GodAffinity } from '@greek-myth/shared';
 import type { HeroClassId } from './classes';
+import { LEVEL_ACTIVE_1, LEVEL_ACTIVE_2 } from './divinity';
 
 export type ActiveSkillEffect =
   | 'tank_taunt'
@@ -283,18 +284,29 @@ export interface AggregatedSkillBonuses {
   potionHealPct: number;
 }
 
-export function getAllNodesForHero(heroClass: HeroClassId, god: GodAffinity): SkillNodeDef[] {
-  return [...(CLASS_SKILL_TREES[heroClass] ?? []), ...(GOD_SKILL_TREES[god] ?? [])];
+// sans dieu actif : seulement l'arbre de la classe
+export function getAllNodesForHero(heroClass: HeroClassId, god: GodAffinity | null): SkillNodeDef[] {
+  return [...(CLASS_SKILL_TREES[heroClass] ?? []), ...((god && GOD_SKILL_TREES[god]) || [])];
+}
+
+// niveau de divinite requis pour une competence active de l'arbre du dieu
+// (1re competence active : LEVEL_ACTIVE_1, 2e : LEVEL_ACTIVE_2) ; 0 = pas une competence divine
+export function divineLevelRequired(god: GodAffinity | null, nodeId: string): number {
+  if (!god) return 0;
+  const actives = (GOD_SKILL_TREES[god] ?? []).filter((n) => n.unlocksActive);
+  const idx = actives.findIndex((n) => n.id === nodeId);
+  return idx < 0 ? 0 : idx === 0 ? LEVEL_ACTIVE_1 : LEVEL_ACTIVE_2;
 }
 
 export function getUnlockedActiveSkills(
   heroClass: HeroClassId,
-  god: GodAffinity,
-  unlockedSkills: Record<string, number> = {}
+  god: GodAffinity | null,
+  unlockedSkills: Record<string, number>,
+  divineLvl: number
 ): ActiveSkillDef[] {
   const out: ActiveSkillDef[] = [];
   for (const node of getAllNodesForHero(heroClass, god)) {
-    if (node.unlocksActive && (unlockedSkills[node.id] ?? 0) > 0) {
+    if (node.unlocksActive && (unlockedSkills[node.id] ?? 0) > 0 && divineLvl >= divineLevelRequired(god, node.id)) {
       out.push(node.unlocksActive);
     }
   }
@@ -303,15 +315,17 @@ export function getUnlockedActiveSkills(
 
 export function computeSkillBonuses(
   heroClass: HeroClassId,
-  god: GodAffinity,
-  unlockedSkills: Record<string, number> = {}
+  god: GodAffinity | null,
+  unlockedSkills: Record<string, number> = {},
+  divineLvl = 0
 ): AggregatedSkillBonuses {
   const out: AggregatedSkillBonuses = {
     attack: 0, maxHp: 0, armor: 0, speedPct: 0, critChance: 0,
     damageReduction: 0, lifeOnKill: 0, healPowerPct: 0,
     specialDamagePct: 0, specialCooldownPct: 0, dashCooldownPct: 0, potionHealPct: 0
   };
-  for (const node of getAllNodesForHero(heroClass, god)) {
+  // les noeuds de l'arbre du dieu ne comptent que si ce dieu accepte le heros (niveau >= 1)
+  for (const node of getAllNodesForHero(heroClass, divineLvl >= 1 ? god : null)) {
     const rank = Math.min(node.maxRank, unlockedSkills[node.id] ?? 0);
     if (rank <= 0 || !node.bonusPerRank) continue;
     const b = node.bonusPerRank;

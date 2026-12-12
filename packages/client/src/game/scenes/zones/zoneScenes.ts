@@ -7,6 +7,7 @@ import LABY from '../../data/labyrinthe.json';
 import PLAINES from '../../data/plaines.json';
 import { createAgoraPixelScene } from './agoraPixel';
 import { createInterieurCoteScene } from './interieurCote';
+import { createTempleScene } from './templeDieux';
 import { COLORS, mix } from '../palette';
 import { drawMeander, drawLaurel } from '../shapes';
 import { createSideView } from '../sideView';
@@ -1341,6 +1342,7 @@ export function createZoneScene(zone: ZoneDefinition): Scene {
   if (zone.id === 'sanctuaire') return createSanctuaireScene(zone);
   if (zone.id === 'labyrinthe') return getLabyTextures() ? createLabyrinthePixelScene(zone) : createLabyrintheScene(zone);
   if (zone.id === 'marecages') return createMarecagesScene(zone);
+  if (zone.id === 'temple_dieux') return createTempleScene();
   if (zone.id === 'taverne_interieur' && mythosReady()) return createInterieurCoteScene('taverne');
   if (zone.id === 'forge_interieur' && mythosReady()) return createInterieurCoteScene('forge');
   if (zone.id === 'apothicairerie_interieur' && mythosReady()) return createInterieurCoteScene('infirmerie');

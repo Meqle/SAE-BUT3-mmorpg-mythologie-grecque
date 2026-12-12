@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GodAffinity, GODS_LORE, ServerInfo } from '@greek-myth/shared';
+import { GODS_LORE, ServerInfo } from '@greek-myth/shared';
 import type { HeroClassId } from '../../game/data/classes';
 import { loadGameState } from '../../game/state/gameState';
 import { PlayTab } from './tabs/PlayTab';
@@ -14,8 +14,6 @@ interface TitleScreenProps {
   onSelectServer: (server: ServerInfo) => void;
   selectedClass: HeroClassId;
   onSelectClass: (cls: HeroClassId) => void;
-  selectedGod: GodAffinity;
-  onSelectGod: (god: GodAffinity) => void;
   heroName: string;
   onChangeHeroName: (name: string) => void;
   onEnterGame: (forceNew: boolean) => void;
@@ -43,7 +41,7 @@ export function TitleScreen(props: TitleScreenProps) {
         <PlayTab
           heroName={props.heroName}
           heroClass={props.selectedClass}
-          god={GODS_LORE[props.selectedGod]}
+          god={saved?.god ? GODS_LORE[saved.god] : null}
           server={props.selectedServer}
           hasSave={Boolean(saved)}
           savedLevel={saved?.level}
@@ -59,8 +57,6 @@ export function TitleScreen(props: TitleScreenProps) {
           onChangeHeroName={props.onChangeHeroName}
           selectedClass={props.selectedClass}
           onSelectClass={props.onSelectClass}
-          selectedGod={props.selectedGod}
-          onSelectGod={props.onSelectGod}
         />
       )}
       {tab === 'amis' && <FriendsTab />}

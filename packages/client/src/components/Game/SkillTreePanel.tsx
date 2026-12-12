@@ -5,10 +5,12 @@ import { HERO_CLASSES } from '../../game/data/classes';
 import {
   CLASS_ROLE_LABEL,
   CLASS_SKILL_TREES,
+  divineLevelRequired,
   GOD_SKILL_TREES,
   SkillNodeDef
 } from '../../game/data/skillTrees';
 import { canUpgradeSkill, GameProgressState } from '../../game/state/gameState';
+import { divineLevel } from '../../game/data/divinity';
 import { COLORS, css } from '../../game/scenes/palette';
 
 const MARBLE = css(COLORS.marble);
@@ -23,10 +25,12 @@ interface SkillTreePanelProps {
 
 export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTreePanelProps) {
   const [branch, setBranch] = useState<'class' | 'god'>('class');
-  const god = GODS_LORE[state.god];
+  // arbre du dieu : visible des que le heros a un dieu ; competences actives selon le niveau de divinite
+  const god = state.god ? GODS_LORE[state.god] : null;
+  const lvl = divineLevel(state);
   const cls = HERO_CLASSES[state.heroClass];
   const meta = CLASS_ROLE_LABEL[state.heroClass];
-  const nodes = branch === 'class' ? CLASS_SKILL_TREES[state.heroClass] : GOD_SKILL_TREES[state.god];
+  const nodes = branch === 'class' || !state.god ? CLASS_SKILL_TREES[state.heroClass] : GOD_SKILL_TREES[state.god];
   const points = state.skillPoints ?? 0;
   const spentTotal = Object.values(state.unlockedSkills ?? {}).reduce((a, b) => a + b, 0);
 
@@ -51,7 +55,8 @@ export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTr
         const rank = state.unlockedSkills?.[node.id] ?? 0;
         const maxed = rank >= node.maxRank;
         const reqMet = !node.requires || (state.unlockedSkills?.[node.requires] ?? 0) > 0;
-        const levelMet = state.level >= node.minLevel;
+        const divineReq = divineLevelRequired(state.god, node.id);
+        const levelMet = state.level >= node.minLevel && lvl >= divineReq;
         const upgradable = canUpgradeSkill(state, node.id);
         const isActive = Boolean(node.unlocksActive);
 
@@ -89,7 +94,7 @@ export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTr
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
                 <span style={{ fontSize: 10, color: levelMet ? '#94a3b8' : '#fca5a5' }}>
-                  {isActive ? 'Sort actif' : 'Passif'} • Niv. {node.minLevel}
+                  {isActive ? 'Sort actif' : 'Passif'} • Niv. {node.minLevel}{divineReq ? ` • Divinité ${divineReq}` : ''}
                 </span>
                 {maxed ? (
                   <span style={{ fontSize: 10, color: GOLD, fontWeight: 700 }}>Max</span>
@@ -142,7 +147,9 @@ export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTr
             {cls.name}
           </button>
           <button
-            onClick={() => setBranch('god')}
+            onClick={() => god && setBranch('god')}
+            disabled={!god}
+            title={god ? `Niveau de divinité ${lvl}` : 'Choisissez un dieu au Sanctuaire des Six'}
             style={{
               background: branch === 'god' ? GOLD : 'rgba(12, 22, 38, 0.8)',
               color: branch === 'god' ? '#1f3550' : MARBLE,
@@ -155,7 +162,7 @@ export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTr
               cursor: 'pointer'
             }}
           >
-            {god.name}
+            {god ? `${god.name} (niv. ${lvl})` : 'Aucun dieu'}
           </button>
         </div>
 
@@ -186,8 +193,8 @@ export function SkillTreePanel({ state, onUpgradeSkill, onResetSkills }: SkillTr
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12 }}>
-        {renderColumn(branch === 'class' ? meta.leftName : `Offensif (${god.name})`, leftNodes)}
-        {renderColumn(branch === 'class' ? meta.rightName : `Soutien (${god.name})`, rightNodes)}
+        {renderColumn(branch === 'class' || !god ? meta.leftName : `Offensif (${god.name})`, leftNodes)}
+        {renderColumn(branch === 'class' || !god ? meta.rightName : `Soutien (${god.name})`, rightNodes)}
       </div>
     </div>
   );

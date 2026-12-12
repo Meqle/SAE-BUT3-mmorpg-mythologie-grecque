@@ -1,6 +1,6 @@
 import { GodAffinity, GODS_LORE, MAX_NAME_LENGTH } from '@greek-myth/shared';
 import { Shield, Swords } from 'lucide-react';
-import { DIVINE_SKILLS, HERO_CLASS_LIST, HERO_CLASSES, HeroClassId } from '../../../game/data/classes';
+import { HERO_CLASS_LIST, HERO_CLASSES, HeroClassId } from '../../../game/data/classes';
 import { box, Panel } from '../Panel';
 
 interface HeroTabProps {
@@ -8,8 +8,6 @@ interface HeroTabProps {
   onChangeHeroName: (name: string) => void;
   selectedClass: HeroClassId;
   onSelectClass: (cls: HeroClassId) => void;
-  selectedGod: GodAffinity;
-  onSelectGod: (god: GodAffinity) => void;
 }
 
 const GOD_LIST = Object.keys(GODS_LORE) as GodAffinity[];
@@ -18,13 +16,9 @@ export function HeroTab({
   heroName,
   onChangeHeroName,
   selectedClass,
-  onSelectClass,
-  selectedGod,
-  onSelectGod
+  onSelectClass
 }: HeroTabProps) {
   const cls = HERO_CLASSES[selectedClass];
-  const lore = GODS_LORE[selectedGod];
-  const skill = DIVINE_SKILLS[selectedGod];
 
   return (
     <Panel>
@@ -86,38 +80,24 @@ export function HeroTab({
         <div style={{ fontSize: 9, color: '#cbd5e1', marginTop: 2 }}>{cls.description}</div>
       </div>
 
-      {/* 6 Etincelles divines */}
+      {/* les dieux ne se choisissent plus ici : on gagne leur affinite au temple */}
       <div style={{ fontSize: 9, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-        <Shield size={11} color="#facc15" /> Étincelle dérobée (Affinité Divine)
+        <Shield size={11} color="#facc15" /> Les six dieux
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
-        {GOD_LIST.map((id) => {
-          const g = GODS_LORE[id];
-          const active = id === selectedGod;
-          return (
-            <button
-              key={id}
-              onClick={() => onSelectGod(id)}
-              style={{
-                ...box,
-                backgroundColor: active ? '#293a54' : '#0e1522',
-                border: active ? `2px solid ${g.color}` : box.border,
-                padding: '6px 4px',
-                cursor: 'pointer',
-                textAlign: 'center',
-                fontFamily: 'Silkscreen, monospace'
-              }}
-            >
-              <div style={{ fontSize: 10, fontWeight: 'bold', color: active ? g.color : '#e2e8f0' }}>{g.name}</div>
-              <div style={{ fontSize: 8, color: '#94a3b8', marginTop: 1 }}>{g.passiveBonus}</div>
-            </button>
-          );
-        })}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4, marginBottom: 8 }}>
+        {GOD_LIST.map((id) => (
+          <div key={id} style={{ textAlign: 'center' }}>
+            <img src={`/assets/mythos/temple/ui/medaillon_${id.toLowerCase()}.png`} alt={GODS_LORE[id].name} style={{ width: 34, height: 34 }} />
+            <div style={{ fontSize: 8, color: GODS_LORE[id].color }}>{GODS_LORE[id].name}</div>
+          </div>
+        ))}
       </div>
-
-      <div style={{ ...box, backgroundColor: '#0c1320', padding: '7px 10px', borderLeft: `3px solid ${lore.color}` }}>
-        <div style={{ fontSize: 10, fontWeight: 'bold', color: lore.color }}>{skill.skillName} ({lore.name})</div>
-        <div style={{ fontSize: 9, color: '#cbd5e1', marginTop: 2 }}>{skill.description}</div>
+      <div style={{ ...box, backgroundColor: '#0c1320', padding: '7px 10px', borderLeft: '3px solid #facc15' }}>
+        <div style={{ fontSize: 10, fontWeight: 'bold', color: '#facc15' }}>Aucun dieu au départ</div>
+        <div style={{ fontSize: 9, color: '#cbd5e1', marginTop: 2 }}>
+          Votre héros naît sans protecteur. Sur l'Agora, prenez le portail du Sanctuaire des Six : offrandes, affinité,
+          puis choisissez votre dieu. Plus l'affinité grandit, plus ses pouvoirs se débloquent.
+        </div>
       </div>
     </Panel>
   );

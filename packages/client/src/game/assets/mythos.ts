@@ -3,6 +3,7 @@
 import { Assets, Rectangle, Texture } from 'pixi.js';
 import { DECOR_SIZES, DecorName, SOL_NAMES, SolName } from '../data/mythosSizes';
 import { loadNpcFrames } from './mythosPnj';
+import { loadTemple } from './temple';
 import TAVERNE_PLAN from '../data/interieurs/taverne.json';
 import FORGE_PLAN from '../data/interieurs/forge.json';
 import INFIRMERIE_PLAN from '../data/interieurs/infirmerie.json';
@@ -221,7 +222,7 @@ async function loadAll(): Promise<boolean> {
 
 // a appeler (et attendre) avant de creer les scenes et les heros
 export function loadMythos(): Promise<boolean> {
-  if (!loading) loading = loadAll().then(async (ok) => { await loadNpcFrames(); return ok; });
+  if (!loading) loading = loadAll().then(async (ok) => { await Promise.all([loadNpcFrames(), loadTemple()]); return ok; });
   return loading;
 }
 

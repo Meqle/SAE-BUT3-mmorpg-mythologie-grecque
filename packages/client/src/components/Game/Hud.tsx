@@ -1,5 +1,6 @@
 import { CSSProperties } from 'react';
 import { GodLore, ServerInfo } from '@greek-myth/shared';
+import { divineLevel, LEVEL_DIVINE_POWER } from '../../game/data/divinity';
 import { Backpack, BookOpen, Coins, Flame, Menu, ScrollText, Sparkles, Swords, Wind, Zap } from 'lucide-react';
 import { HERO_CLASSES } from '../../game/data/classes';
 import { getUnlockedActiveSkills } from '../../game/data/skillTrees';
@@ -22,7 +23,7 @@ export interface BossHudInfo {
 
 interface HudProps {
   server: ServerInfo;
-  god: GodLore;
+  god: GodLore | null; // null = pas encore de dieu
   status: string;
   zone: ZoneDefinition;
   state: GameProgressState;
@@ -433,10 +434,10 @@ export function Hud({
         {!touch && (
           <div style={{ ...panel, position: 'relative', display: 'flex', alignItems: 'center', gap: 5, padding: 5 }}>
             {slotBtn(settings.keys.attack.label, <Swords size={18} color={GOLD} />, onTriggerAttack, 'Attaque (Clic gauche)')}
-            {slotBtn(settings.keys.special.label, <Flame size={18} color={god.color} />, onTriggerSpecial, 'Pouvoir divin (Clic droit)', specialCooldown, undefined, god.color)}
+            {slotBtn(settings.keys.special.label, <Flame size={18} color={god && divineLevel(state) >= LEVEL_DIVINE_POWER ? god.color : '#64748b'} />, onTriggerSpecial, god ? `Pouvoir divin (Clic droit) — niveau ${LEVEL_DIVINE_POWER} requis` : 'Pouvoir divin : aucun dieu', specialCooldown, undefined, god?.color ?? '#64748b')}
             {slotBtn(settings.keys.dash.label, <Wind size={18} color={SKY} />, onTriggerDash, 'Esquive', dashCooldown, undefined, SKY)}
             {slotBtn(settings.keys.potion.label, <Sparkles size={18} color="#4ade80" />, onTriggerPotion, "Potion d'ambroisie", 0, potions, '#4ade80')}
-            {getUnlockedActiveSkills(state.heroClass, state.god, state.unlockedSkills).map((sk, idx) => (
+            {getUnlockedActiveSkills(state.heroClass, state.god, state.unlockedSkills, divineLevel(state)).map((sk, idx) => (
               <span key={sk.id} style={{ display: 'contents' }}>
                 {slotBtn(
                   String(idx + 1),

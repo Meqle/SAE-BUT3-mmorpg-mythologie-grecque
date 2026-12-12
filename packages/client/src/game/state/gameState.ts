@@ -2,7 +2,8 @@ import type { GodAffinity } from '@greek-myth/shared';
 import { HERO_CLASSES, HeroClassId } from '../data/classes';
 import { ITEMS } from '../data/items';
 import { CRAFT_RECIPES } from '../data/crafting';
-import { computeSkillBonuses, getAllNodesForHero } from '../data/skillTrees';
+import { computeSkillBonuses, divineLevelRequired, getAllNodesForHero } from '../data/skillTrees';
+import { divineLevel, divinePassives, migrateLegacyGod } from '../data/divinity';
 import { CODEX_ENTRIES, NPCS, QUEST_ORDER, QUESTS, QuestDef, QuestObjectiveType } from '../data/story';
 import type { ZoneId } from '../data/zones';
 
@@ -22,7 +23,10 @@ export interface InventorySlot {
 export interface GameProgressState {
   heroName: string;
   heroClass: HeroClassId;
-  god: GodAffinity;
+  god: GodAffinity | null; // dieu actif, choisi au temple des dieux (null = aucun)
+  godAffinity: Partial<Record<GodAffinity, number>>; // points d'affinite par dieu (voir data/divinity.ts)
+  offeringDay?: { day: string; points: number }; // affinite deja gagnee par offrandes aujourd'hui
+  templeCinematicSeen?: boolean;
   level: number;
   xp: number;
   hp: number;
@@ -56,6 +60,8 @@ export interface ComputedHeroStats {
   specialCooldownMult: number;
   dashCooldownMult: number;
   potionHealMult: number;
+  parryChance: number; // Athena : chance d'annuler un coup recu
+  rangeMult: number; // Apollon : portee des attaques
 }
 
 const SAVE_PREFIX = 'mythologia_save_v1_';
@@ -82,17 +88,16 @@ export function getComputedStats(state: GameProgressState): ComputedHeroStats {
     if (item.bonusArmor) bonusArmor += item.bonusArmor;
   }
 
-  const godHp = state.god === 'POSEIDON' ? 18 : 0;
-  const godAtk = state.god === 'ARES' ? 4 : state.god === 'HADES' ? 2 : 0;
-  const godSpeed = state.god === 'ZEUS' ? 0.1 : 0;
-  const sk = computeSkillBonuses(state.heroClass, state.god, state.unlockedSkills);
+  // bonus du dieu actif : croissent avec le niveau de divinite (data/divinity.ts)
+  const dv = divinePassives(state);
+  const sk = computeSkillBonuses(state.heroClass, state.god, state.unlockedSkills, divineLevel(state));
 
-  const maxHp = cls.baseHp + (state.level - 1) * 10 + bonusHp + godHp + sk.maxHp;
-  const attack = cls.baseAttack + (state.level - 1) * 3 + bonusAttack + godAtk + sk.attack;
+  const maxHp = cls.baseHp + (state.level - 1) * 10 + bonusHp + sk.maxHp;
+  const attack = Math.round((cls.baseAttack + (state.level - 1) * 3 + bonusAttack + sk.attack) * (1 + dv.attackPct));
   const armor = (state.heroClass === 'GUERRIER' ? 8 : 2) + bonusArmor + sk.armor;
   const armorMitigation = armor / (armor + 100);
-  const damageReduction = Math.min(0.45, sk.damageReduction * 0.7 + armorMitigation * 0.45);
-  const speedMultiplier = 1 + cls.speedBonus / 220 + godSpeed + sk.speedPct;
+  const damageReduction = Math.min(0.5, sk.damageReduction * 0.7 + armorMitigation * 0.45 + dv.damageReduction);
+  const speedMultiplier = 1 + cls.speedBonus / 220 + dv.speedPct + sk.speedPct;
   const baseCrit = state.heroClass === 'ASSASSIN' ? 0.16 : state.heroClass === 'ARCHER' ? 0.1 : 0.06;
 
   return {
@@ -108,7 +113,9 @@ export function getComputedStats(state: GameProgressState): ComputedHeroStats {
     specialDamageMult: 1 + sk.specialDamagePct,
     specialCooldownMult: Math.max(0.55, 1 - sk.specialCooldownPct),
     dashCooldownMult: Math.max(0.55, 1 - sk.dashCooldownPct),
-    potionHealMult: 1 + sk.potionHealPct
+    potionHealMult: 1 + sk.potionHealPct,
+    parryChance: dv.parryChance,
+    rangeMult: 1 + dv.rangePct
   };
 }
 
@@ -128,14 +135,14 @@ function buildInitialQuests(): Record<string, QuestProgress> {
 
 export function createNewGameState(
   heroName: string,
-  heroClass: HeroClassId,
-  god: GodAffinity
+  heroClass: HeroClassId
 ): GameProgressState {
   const cls = HERO_CLASSES[heroClass];
   const state: GameProgressState = {
     heroName,
     heroClass,
-    god,
+    god: null, // le dieu se gagne au temple des dieux
+    godAffinity: {},
     level: 1,
     xp: 0,
     hp: cls.baseHp,
@@ -182,6 +189,7 @@ export function loadGameState(heroName: string): GameProgressState | null {
     if (!parsed.bestiaryKills) parsed.bestiaryKills = {};
     if (!parsed.unlockedSkills) parsed.unlockedSkills = {};
     if (!parsed.zoneKillCounts) parsed.zoneKillCounts = {};
+    migrateLegacyGod(parsed);
     if (typeof parsed.skillPoints !== 'number') {
       const spent = Object.values(parsed.unlockedSkills).reduce((a, b) => a + b, 0);
       parsed.skillPoints = Math.max(0, (parsed.level ?? 1) - spent);
@@ -490,9 +498,12 @@ export function markZoneDiscovered(state: GameProgressState, zoneId: ZoneId): vo
 
 export function canUpgradeSkill(state: GameProgressState, skillId: string): boolean {
   if ((state.skillPoints ?? 0) <= 0) return false;
-  const nodes = getAllNodesForHero(state.heroClass, state.god);
+  // arbre du dieu : seulement si ce dieu accepte le heros ; ses competences actives demandent un niveau de divinite
+  const lvl = divineLevel(state);
+  const nodes = getAllNodesForHero(state.heroClass, lvl >= 1 ? state.god : null);
   const node = nodes.find((n) => n.id === skillId);
   if (!node) return false;
+  if (lvl < divineLevelRequired(state.god, node.id)) return false;
   if (state.level < node.minLevel) return false;
   const cur = state.unlockedSkills?.[skillId] ?? 0;
   if (cur >= node.maxRank) return false;

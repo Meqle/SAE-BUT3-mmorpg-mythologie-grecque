@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container } from 'pixi.js';
-import { GODS_LORE, PLAYER_HALF, ServerInfo, ViewMode } from '@greek-myth/shared';
+import { GodAffinity, GODS_LORE, PLAYER_HALF, ServerInfo, ViewMode } from '@greek-myth/shared';
 import { placeLayer, View, viewAround } from '../../game/camera';
 import { DIVINE_SKILLS, HERO_CLASSES } from '../../game/data/classes';
 import { ITEMS, RARITY_HEX, RARITY_LABEL } from '../../game/data/items';
 import { rollMonsterLoot } from '../../game/data/loot';
 import { getUnlockedActiveSkills } from '../../game/data/skillTrees';
+import { chooseGod, divineLevel, LEVEL_DIVINE_POWER, makeOffering } from '../../game/data/divinity';
+import { TempleModal } from './TempleModal';
+import { TempleCinematic } from './TempleCinematic';
 import { NPCS } from '../../game/data/story';
 import { stepZoneMovement, ZoneDefinition, ZoneId, zonePortalAt, ZONES } from '../../game/data/zones';
 import { sound } from '../../game/audio';
@@ -82,6 +85,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
   const [modalTab, setModalTab] = useState<ModalTab | null>(null);
   const [craftStation, setCraftStation] = useState<CraftStationMode>('pocket');
   const [interactPrompt, setInteractPrompt] = useState<string | null>(null);
+  // temple des dieux : fenetre d'une colonne (dieu) ou de l'autel ('all'), cinematique d'arrivee
+  const [templeView, setTempleView] = useState<GodAffinity | 'all' | null>(null);
+  const [cinematic, setCinematic] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [zoneBanner, setZoneBanner] = useState(true);
   const [specialCd, setSpecialCd] = useState(0);
@@ -103,6 +109,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
     refreshNpcBadges: () => void;
     travelToZone: (zoneId: ZoneId) => void;
     castActiveSkill: (skillId: string) => void;
+    offer: (god: GodAffinity) => void;
+    choose: (god: GodAffinity) => void;
   } | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -132,8 +140,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
     sound.setEnabled(next.soundEnabled);
   }, []);
 
-  const modalOpen = showPrologue || pauseOpen || worldMapOpen || dialogue !== null || modalTab !== null;
-  pausedRef.current = showPrologue || pauseOpen || worldMapOpen;
+  const modalOpen = showPrologue || pauseOpen || worldMapOpen || dialogue !== null || modalTab !== null || templeView !== null || cinematic;
+  pausedRef.current = showPrologue || pauseOpen || worldMapOpen || cinematic;
 
   useEffect(() => {
     keyboardRef.current?.setBlocked(modalOpen);
@@ -147,6 +155,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           stateRef.current.prologueSeen = true;
           saveGameState(stateRef.current);
           setShowPrologue(false);
+        } else if (cinematic) {
+          setCinematic(false);
+        } else if (templeView) {
+          setTempleView(null);
         } else if (dialogue) {
           setDialogue(null);
         } else if (worldMapOpen) {
@@ -166,23 +178,23 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       if (e.code === 'KeyT') setModalTab((prev) => (prev === 'talents' ? null : 'talents'));
       if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') {
         const idx = Number(e.code.replace('Digit', '')) - 1;
-        const unlocked = getUnlockedActiveSkills(stateRef.current.heroClass, stateRef.current.god, stateRef.current.unlockedSkills);
+        const unlocked = getUnlockedActiveSkills(stateRef.current.heroClass, stateRef.current.god, stateRef.current.unlockedSkills, divineLevel(stateRef.current));
         if (unlocked[idx]) actionsRef.current?.castActiveSkill(unlocked[idx].id);
       }
       if (e.code === keys.map.code || (keys.map.code === 'KeyM' && e.key.toLowerCase() === 'm')) { setModalTab(null); setWorldMapOpen((prev) => !prev); }
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [showPrologue, pauseOpen, worldMapOpen, dialogue, modalTab]);
+  }, [showPrologue, pauseOpen, worldMapOpen, dialogue, modalTab, templeView, cinematic]);
 
   useEffect(() => {
     let app: Application | null = null;
     let cleanedUp = false;
 
     const currentZone = (): ZoneDefinition => ZONES[stateRef.current.zoneId];
-    const godLore = GODS_LORE[stateRef.current.god];
+    // le dieu actif peut changer en jeu (temple des dieux) : toujours relire l'etat
+    const godColor = () => hexColor(stateRef.current.god ? GODS_LORE[stateRef.current.god].color : '#d6cfbd');
     const cls = HERO_CLASSES[stateRef.current.heroClass];
-    const skill = DIVINE_SKILLS[stateRef.current.god];
 
     const connection = connect({
       roomId: server.id,
@@ -231,8 +243,17 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       const fx = createCombatFxLayer();
       actors.addChild(depthLayer, dust.graphics, fx.container);
 
-      const hero = createHero(stateRef.current.heroName, hexColor(godLore.color), true, stateRef.current.heroClass);
+      let hero = createHero(stateRef.current.heroName, godColor(), true, stateRef.current.heroClass);
       playerLayer.addChild(hero.container);
+      // nouveau dieu : on recree le heros pour changer la couleur de son anneau
+      const rebuildHero = () => {
+        const old = hero;
+        hero = createHero(stateRef.current.heroName, godColor(), true, stateRef.current.heroClass);
+        hero.container.position.copyFrom(old.container.position);
+        hero.container.zIndex = old.container.zIndex;
+        playerLayer.addChild(hero.container);
+        old.container.destroy({ children: true });
+      };
       const others = new Map<string, HeroSprite>();
 
       let npcs: NpcSprite[] = [];
@@ -307,6 +328,12 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         scene = createZoneScene(zone);
         app?.stage.addChild(scene.back, actors, scene.front);
         if (scene.depth?.length) depthLayer.addChild(...scene.depth);
+        scene.setActiveGod?.(stateRef.current.god);
+        // premiere entree au temple des dieux : cinematique du temple (vue isometrique)
+        if (zoneId === 'temple_dieux' && !stateRef.current.templeCinematicSeen) {
+          stateRef.current.templeCinematicSeen = true;
+          setCinematic(true);
+        }
 
         npcs = zone.npcs.map((n) => {
           const sprite = createNpcSprite(n.npcId, n.x, n.y, zone.viewMode);
@@ -436,7 +463,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         const zone = currentZone();
         if (zone.safeZone) return;
 
-        const parry = stateRef.current.god === 'ATHENA' && Math.random() < 0.18;
+        const parry = Math.random() < getComputedStats(stateRef.current).parryChance;
         if (parry) {
           if (settingsRef.current.showDamageNumbers) fx.spawnText(player.x, player.y - 26, 'Paré', COLORS.sky, 12);
           iFrames = 0.35;
@@ -503,8 +530,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
               damage: Math.round(stats.attack * (isFinisher && stateRef.current.heroClass === 'MAGE' ? 1.25 : 1)),
               radius: stateRef.current.heroClass === 'MAGE' ? (isFinisher ? 9 : 7) : 5,
               fromPlayer: true,
-              life: cls.attackRange / speed,
-              color: stateRef.current.heroClass === 'MAGE' ? hexColor(godLore.color) : COLORS.gold,
+              life: (cls.attackRange * stats.rangeMult) / speed,
+              color: stateRef.current.heroClass === 'MAGE' ? godColor() : COLORS.gold,
               style: stateRef.current.heroClass === 'ARCHER' ? 'arrow' : 'orb'
             });
           }
@@ -514,7 +541,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         if (stateRef.current.heroClass === 'ASSASSIN') {
           // Assassin : double entaille rapide en croix + micro-pas vers l'avant + rafale triple au 3e coup
           const isCrit = isFinisher || Math.random() < stats.critChance + 0.14;
-          const range = cls.attackRange + (isFinisher ? 10 : 0);
+          const range = cls.attackRange * stats.rangeMult + (isFinisher ? 10 : 0);
           const dmg = Math.round(stats.attack * (isFinisher ? 1.48 : isCrit ? 1.38 : 0.86));
           player.vx += Math.cos(angle) * 110;
           player.vy += Math.sin(angle) * 110;
@@ -541,7 +568,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         } else {
           // Guerrier : grand balayage lourd de lance avec recul + onde de choc 360 au 3e coup
           const isCrit = isFinisher || Math.random() < stats.critChance;
-          const range = cls.attackRange + (isFinisher ? 18 : 0);
+          const range = cls.attackRange * stats.rangeMult + (isFinisher ? 18 : 0);
           const dmg = Math.round(stats.attack * (isFinisher ? 1.45 : isCrit ? 1.32 : 1.05));
           if (isFinisher) {
             cameraShake = Math.max(cameraShake, 4.5);
@@ -567,13 +594,22 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
       const performSpecial = () => {
         if (specialCooldown > 0) return;
+        const god = stateRef.current.god;
+        if (!god || divineLevel(stateRef.current) < LEVEL_DIVINE_POWER) {
+          showToast(god
+            ? `Pouvoir divin : niveau de divinité ${LEVEL_DIVINE_POWER} requis (offrandes au Sanctuaire des Six).`
+            : 'Aucun dieu : prenez le portail du Sanctuaire des Six sur l\'Agora.');
+          specialCooldown = 1.5;
+          return;
+        }
+        const skill = DIVINE_SKILLS[god];
         const stats = getComputedStats(stateRef.current);
         specialCooldown = skill.cooldown * stats.specialCooldownMult;
         hero.pulseAttack();
         sound.playSpecial();
         cameraShake = Math.max(cameraShake, 5.5);
         const dmg = Math.round(stats.attack * skill.damageMultiplier * stats.specialDamageMult);
-        const color = hexColor(godLore.color);
+        const color = godColor();
         fx.spawnSlash(player.x, player.y, 0, skill.radius, color, stateRef.current.god === 'ZEUS' ? 'bolt' : 'ring');
 
         let hitCount = 0;
@@ -654,7 +690,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       };
 
       const castActiveSkill = (skillId: string) => {
-        const unlocked = getUnlockedActiveSkills(stateRef.current.heroClass, stateRef.current.god, stateRef.current.unlockedSkills);
+        const unlocked = getUnlockedActiveSkills(stateRef.current.heroClass, stateRef.current.god, stateRef.current.unlockedSkills, divineLevel(stateRef.current));
         const sk = unlocked.find((s) => s.id === skillId);
         if (!sk || (activeCds[sk.id] ?? 0) > 0) return;
 
@@ -840,6 +876,15 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         }
 
         const def = nearest.sprite.def;
+        // temple des dieux : colonne d'un dieu (affinite, choix) ou autel d'offrande (tous les dieux)
+        if (def.kind === 'god_column') {
+          setTempleView(def.targetId as GodAffinity);
+          return;
+        }
+        if (def.kind === 'offering_altar') {
+          setTempleView('all');
+          return;
+        }
         if (def.kind === 'workbench') {
           setCraftStation(def.targetId === 'craft_alchimie' ? 'alchimie' : 'forge');
           setModalTab('craft');
@@ -916,6 +961,29 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         interact: performInteract,
         refreshNpcBadges,
         castActiveSkill,
+        offer: (god: GodAffinity) => {
+          const before = divineLevel(stateRef.current);
+          const res = makeOffering(stateRef.current, god);
+          showToast(res.message);
+          if (res.ok) {
+            sound.playQuest();
+            scene?.pulse?.(god);
+            if (divineLevel(stateRef.current) !== before) scene?.setActiveGod?.(stateRef.current.god);
+          }
+          syncUi(true);
+        },
+        choose: (god: GodAffinity) => {
+          const res = chooseGod(stateRef.current, god);
+          showToast(res.message);
+          if (!res.ok) return;
+          sound.playQuest();
+          cameraShake = Math.max(cameraShake, 4);
+          rebuildHero();
+          scene?.setActiveGod?.(god);
+          scene?.pulse?.(god);
+          specialCooldown = 0;
+          syncUi(true);
+        },
         travelToZone: (targetZone: ZoneId) => {
           if (stateRef.current.zoneId !== targetZone) {
             const dest = ZONES[targetZone];
@@ -971,8 +1039,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           if (id === myId) continue;
           let other = others.get(id);
           if (!other) {
-            const lore = GODS_LORE[state.god];
-            other = createHero(state.username, hexColor(lore.color), false);
+            other = createHero(state.username, hexColor(state.god ? GODS_LORE[state.god].color : '#d6cfbd'), false);
             playerLayer.addChild(other.container);
             others.set(id, other);
           }
@@ -1666,6 +1733,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           setDashCd(dashCooldown > 0.05 ? dashCooldown : 0);
 
           const nearest = findNearestInteraction();
+          // temple des dieux : l'hologramme du dieu apparait devant la colonne la plus proche
+          scene?.setFocus?.(nearest?.kind === 'obj' && nearest.sprite.def.kind === 'god_column' ? nearest.sprite.def.targetId : null);
           // escalier : invite « Monter / Descendre » quand on est au pied de la marche
           let stairHint: string | null = null;
           if (zone.stairs && zone.viewMode === 'side-view' && player.isGrounded) {
@@ -1834,7 +1903,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
       <Hud
         server={server}
-        god={GODS_LORE[uiState.god]}
+        god={uiState.god ? GODS_LORE[uiState.god] : null}
         status={status}
         zone={activeZone}
         state={uiState}
@@ -1917,6 +1986,19 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           onClose={() => setModalTab(null)}
         />
       )}
+
+      {templeView && !showPrologue && !pauseOpen && (
+        <TempleModal
+          view={templeView}
+          state={uiState}
+          onOffer={(g) => actionsRef.current?.offer(g)}
+          onChoose={(g) => actionsRef.current?.choose(g)}
+          onSelect={setTempleView}
+          onClose={() => setTempleView(null)}
+        />
+      )}
+
+      {cinematic && <TempleCinematic onEnd={() => { setCinematic(false); syncUi(true); }} />}
 
       {worldMapOpen && !showPrologue && !pauseOpen && (
         <WorldMapModal

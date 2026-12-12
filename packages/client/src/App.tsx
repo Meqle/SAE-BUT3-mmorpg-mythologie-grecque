@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GodAffinity, MAX_NAME_LENGTH, ServerInfo } from '@greek-myth/shared';
+import { MAX_NAME_LENGTH, ServerInfo } from '@greek-myth/shared';
 import { DEFAULT_SERVERS } from './config/servers';
 import type { HeroClassId } from './game/data/classes';
 import { clearSavedGameState, createNewGameState, GameProgressState, loadGameState } from './game/state/gameState';
@@ -12,7 +12,6 @@ export default function App() {
   const [activeState, setActiveState] = useState<GameProgressState | null>(null);
   const [server, setServer] = useState<ServerInfo>(DEFAULT_SERVERS[0]);
   const [heroClass, setHeroClass] = useState<HeroClassId>('GUERRIER');
-  const [god, setGod] = useState<GodAffinity>('ZEUS');
   const [heroName, setHeroName] = useState('Achille');
 
   const handleEnterGame = (forceNew: boolean) => {
@@ -20,14 +19,14 @@ export default function App() {
     if (!clean) return;
     if (forceNew) {
       clearSavedGameState(clean);
-      setActiveState(createNewGameState(clean, heroClass, god));
+      setActiveState(createNewGameState(clean, heroClass));
       return;
     }
     const loaded = loadGameState(clean);
     if (loaded) {
       setActiveState(loaded);
     } else {
-      setActiveState(createNewGameState(clean, heroClass, god));
+      setActiveState(createNewGameState(clean, heroClass));
     }
   };
 
@@ -48,8 +47,6 @@ export default function App() {
       onSelectServer={setServer}
       selectedClass={heroClass}
       onSelectClass={setHeroClass}
-      selectedGod={god}
-      onSelectGod={setGod}
       heroName={heroName}
       onChangeHeroName={(name) => setHeroName(cleanName(name))}
       onEnterGame={handleEnterGame}
