@@ -24,7 +24,7 @@ export interface JoinRequestPacket extends BasePacket {
   type: PacketType.JOIN_REQUEST;
   roomId: string;
   username: string;
-  god: GodAffinity;
+  god: GodAffinity | null;
 }
 
 export interface JoinResponsePacket extends BasePacket {

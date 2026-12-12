@@ -68,7 +68,7 @@ INSERT INTO divinite (code, nom, titre, royaume, bonus_passif, attaque_speciale)
     ('ARES',     'Arès',     'Dieu de la Guerre',      'tartarus', '+25% Force brute',      'Rage du champ de bataille'),
     ('APOLLO',   'Apollon',  'Dieu de la Lumière',     'elysium',  '+15% Portée',           'Flèche solaire');
 
--- Zones : les 9 zones du client (zones.ts), puis les zones de fin de jeu
+-- Zones : les 10 zones du client (zones.ts), puis les zones de fin de jeu
 -- gardées par les boss divins (prévues, pas encore dessinées dans le client).
 INSERT INTO zone (code, nom, royaume, niveau_min, zone_sure, mode_vue) VALUES
     ('agora',                    'Cité de l''Agora',         'olympus',  1, TRUE,  'top-down'),
@@ -80,6 +80,7 @@ INSERT INTO zone (code, nom, royaume, niveau_min, zone_sure, mode_vue) VALUES
     ('taverne_interieur',        'Taverne des Héros',        'olympus',  1, TRUE,  'top-down'),
     ('forge_interieur',          'Atelier de la Forge',      'olympus',  1, TRUE,  'top-down'),
     ('apothicairerie_interieur', 'Infirmerie de Cassandre',  'olympus',  1, TRUE,  'top-down'),
+    ('temple_dieux',             'Sanctuaire des Six',       'olympus',  1, TRUE,  'side-view'),
     -- Fin de jeu
     ('temple_athena',            'Temple d''Athéna',         'elysium',  12, FALSE, 'top-down'),
     ('delphes',                  'Sanctuaire de Delphes',    'elysium',  15, FALSE, 'top-down'),

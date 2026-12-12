@@ -36,9 +36,11 @@ const schemaCreation = z.object({
     .string()
     .trim()
     .regex(/^[A-Za-zÀ-ÿ0-9_ -]{3,20}$/, 'Le nom du héros doit faire 3 à 20 caractères : lettres, chiffres, espace, _ ou -.'),
-  heroClass: z.enum(['GUERRIER', 'ARCHER', 'MAGE', 'ASSASSIN']),
-  god: z.enum(['ZEUS', 'POSEIDON', 'HADES', 'ATHENA', 'ARES', 'APOLLO'])
+  heroClass: z.enum(['GUERRIER', 'ARCHER', 'MAGE', 'ASSASSIN'])
+  // plus de dieu a la creation : il se choisit au temple des dieux (affinite)
 });
+
+const codeDieu = z.enum(['ZEUS', 'POSEIDON', 'HADES', 'ATHENA', 'ARES', 'APOLLO']);
 
 // Champs rangés dans des colonnes ou des tables ; tous les AUTRES champs
 // envoyés par le jeu (bestiaryKills, unlockedSkills...) vont dans le JSONB.
@@ -50,6 +52,8 @@ const schemaSauvegarde = z
     maxHp: entier(1, 1_000_000),
     gold: entier(0, 1_000_000_000),
     zoneId: code,
+    // dieu actif choisi au temple (colonne personnage.divinite_code) ; null = aucun
+    god: codeDieu.nullable().optional(),
     position: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
     inventory: z
       .array(z.object({ itemId: code, quantity: entier(1, 9999), equipped: z.boolean().optional() }))
@@ -127,7 +131,7 @@ routeurPersonnages.post(
       type: 'creation_personnage',
       compteId,
       adresseIp: adresseClient(req),
-      details: { personnage_id: id, nom: resultat.data.heroName, classe: resultat.data.heroClass, divinite: resultat.data.god }
+      details: { personnage_id: id, nom: resultat.data.heroName, classe: resultat.data.heroClass }
     });
     res.status(201).json({ personnage: await lirePersonnage(compteId, id) });
   })

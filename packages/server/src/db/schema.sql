@@ -63,8 +63,9 @@ CREATE TABLE classe (
     CONSTRAINT classe_code_format CHECK (code ~ '^[A-Z_]+$')
 );
 
--- Divinité : sa bénédiction est choisie à la création du personnage
--- et lui donne une attaque spéciale. Chaque divinité est aussi un boss.
+-- Divinité : le joueur la choisit au temple des dieux (après avoir gagné
+-- son affinité) ; elle lui donne une attaque spéciale. Chaque divinité est aussi un boss.
+-- Les points d'affinité vivent dans personnage.progression (JSONB, champ godAffinity).
 -- Les codes correspondent au type GodAffinity de packages/shared.
 CREATE TABLE divinite (
     code              TEXT PRIMARY KEY
@@ -181,7 +182,7 @@ CREATE TABLE personnage (
     id             INTEGER          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     compte_id      INTEGER          NOT NULL REFERENCES compte(id) ON DELETE CASCADE,
     classe_id      SMALLINT         NOT NULL REFERENCES classe(id),
-    divinite_code  TEXT             NOT NULL REFERENCES divinite(code),  -- bénédiction divine
+    divinite_code  TEXT                      REFERENCES divinite(code),  -- dieu actif (choisi au temple), NULL = aucun
     zone_id        SMALLINT         NOT NULL REFERENCES zone(id),
     nom            TEXT             NOT NULL,
     niveau         SMALLINT         NOT NULL DEFAULT 1 CHECK (niveau BETWEEN 1 AND 100),

@@ -30,7 +30,7 @@ export function listerPersonnagesDuCompte(compteId: number) {
     })
     .from(personnage)
     .innerJoin(classe, eq(classe.id, personnage.classeId))
-    .innerJoin(divinite, eq(divinite.code, personnage.diviniteCode))
+    .leftJoin(divinite, eq(divinite.code, personnage.diviniteCode)) // pas de dieu = NULL
     .innerJoin(zone, eq(zone.id, personnage.zoneId))
     .where(eq(personnage.compteId, compteId))
     .orderBy(asc(personnage.id));

@@ -152,7 +152,7 @@ export const personnage = pgTable('personnage', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   compteId: integer('compte_id').notNull().references(() => compte.id, { onDelete: 'cascade' }),
   classeId: smallint('classe_id').notNull().references(() => classe.id),
-  diviniteCode: text('divinite_code').notNull().references(() => divinite.code),
+  diviniteCode: text('divinite_code').references(() => divinite.code), // dieu actif, NULL = aucun
   zoneId: smallint('zone_id').notNull().references(() => zone.id),
   nom: text('nom').notNull(),
   niveau: smallint('niveau').notNull().default(1),

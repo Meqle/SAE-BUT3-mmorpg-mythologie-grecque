@@ -31,7 +31,7 @@ export interface PlayerPosition {
 export interface PlayerState {
   id: string;
   username: string;
-  god: GodAffinity;
+  god: GodAffinity | null; // dieu actif (null = aucun dieu choisi au temple)
   level: number;
   hp: number;
   maxHp: number;

@@ -77,7 +77,7 @@ function isJoinRequestPacket(value: Record<string, unknown>): value is Record<st
     && typeof value.timestamp === 'number'
     && typeof value.roomId === 'string'
     && typeof value.username === 'string'
-    && isGodAffinity(value.god);
+    && (value.god === null || value.god === undefined || isGodAffinity(value.god));
 }
 
 function isBooleanKeys(value: unknown): value is PlayerInputPacket['keys'] {
@@ -97,7 +97,7 @@ function joinRoom(socket: WebSocket, packet: JoinRequestPacket): void {
   }
 
   const username = packet.username.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 20);
-  if (!username || !isRoomId(packet.roomId) || !isGodAffinity(packet.god)) {
+  if (!username || !isRoomId(packet.roomId) || (packet.god != null && !isGodAffinity(packet.god))) {
     sendError(socket, 'La demande de connexion contient des informations invalides.');
     return;
   }
@@ -122,7 +122,7 @@ function joinRoom(socket: WebSocket, packet: JoinRequestPacket): void {
     state: {
       id: playerId,
       username,
-      god: packet.god,
+      god: packet.god ?? null,
       level: 1,
       hp: 100,
       maxHp: 100,

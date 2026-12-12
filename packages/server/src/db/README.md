@@ -14,7 +14,7 @@ PostgreSQL reprend aussi ce qui était prévu dans d'autres bases, pour éviter 
 | Fichier | Rôle |
 |---|---|
 | `schema.sql` | Crée les 21 tables, leurs contraintes, les triggers et la fonction d'échange |
-| `seed.sql` | Remplit les référentiels **avec les identifiants du client** : 36 objets, 4 classes, 6 divinités, 15 zones (9 du jeu + 6 de fin de jeu), 6 boss divins, 12 quêtes et leurs prérequis |
+| `seed.sql` | Remplit les référentiels **avec les identifiants du client** : 36 objets, 4 classes, 6 divinités, 16 zones (10 du jeu + 6 de fin de jeu), 6 boss divins, 12 quêtes et leurs prérequis |
 | `demo.sql` | Données fictives : 3 joueurs, un échange prêt à tester, une guilde, des amitiés, des quêtes en cours, un extrait de journal |
 | `exemples.sql` | Requêtes à montrer : récursives, JSONB, détection de force brute, preuve d'utilisation de l'index GIN |
 | `roles.sql` + `04_roles.sh` | Rôles limités : le serveur ne peut ni supprimer une table, ni modifier les objets, ni effacer le journal |
@@ -65,10 +65,10 @@ Le jeu manipule un seul gros objet (`GameProgressState`). L'API (`../personnages
 
 | Partie de la sauvegarde | Rangée dans | Pourquoi |
 |---|---|---|
-| niveau, XP, PV, or, zone | colonnes de `personnage` | contraintes CHECK et clé étrangère vers `zone` |
+| niveau, XP, PV, or, zone, dieu actif (`divinite_code`, NULL = aucun) | colonnes de `personnage` | contraintes CHECK et clé étrangère vers `zone` |
 | inventaire | table `instance_objet` | triggers : empilable, un objet par emplacement, échanges |
 | quêtes | table `progression_quete` (+ compteurs JSONB) | trigger des prérequis, requêtes SQL possibles |
-| bestiaire, compétences, codex, zones découvertes, boss vaincus… | colonne JSONB `personnage.progression` | détail qui change souvent côté jeu : pas besoin de modifier la base |
+| bestiaire, compétences, codex, zones découvertes, boss vaincus, **affinités divines** (`godAffinity`) … | colonne JSONB `personnage.progression` | détail qui change souvent côté jeu : pas besoin de modifier la base |
 
 ## Ce que la base garantit
 
@@ -227,6 +227,8 @@ npm run db:verifier
 
 En local, la connexion utilise les valeurs du fichier `.env` à la racine (dont `POSTGRES_PORT`).
 Dans Docker, elle utilise `DATABASE_URL`, définie dans `docker-compose.yml`.
+
+Base créée avant la refonte des dieux (branche `feat/temple-dieux`) : lancer une fois `migration_dieu_facultatif.sql` (dieu facultatif + zone `temple_dieux`).
 
 `schema.sql` reste la référence : si on le modifie, il faut mettre `schema.ts` à jour en même temps.
 

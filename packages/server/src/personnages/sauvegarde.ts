@@ -21,7 +21,6 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   classe,
-  divinite,
   instanceObjet,
   objet,
   personnage,
@@ -56,6 +55,7 @@ export interface Sauvegarde {
   maxHp: number;
   gold: number;
   zoneId: string;
+  god?: string | null;
   position?: { x: number; y: number };
   inventory: EmplacementInventaire[];
   quests: Record<string, QueteClient>;
@@ -205,16 +205,15 @@ export async function lirePersonnage(compteId: number, personnageId: number) {
 
 // Crée un personnage dans l'état de départ du jeu : zone « agora », 25 drachmes,
 // l'arme de sa classe équipée et 3 potions d'ambroisie (comme createNewGameState).
-// La base refuse : nom déjà pris, plus de 5 personnages, classe ou dieu inconnu.
+// La base refuse : nom déjà pris, plus de 5 personnages, classe inconnue.
+// Le personnage naît SANS dieu : il le choisit plus tard au temple des dieux.
 export async function creerPersonnage(
   compteId: number,
-  donnees: { heroName: string; heroClass: string; god: string }
+  donnees: { heroName: string; heroClass: string }
 ): Promise<number> {
   return db.transaction(async (tx) => {
     const [c] = await tx.select().from(classe).where(eq(classe.code, donnees.heroClass));
     if (!c) throw new SauvegardeRefusee(`Classe inconnue : ${donnees.heroClass}`);
-    const [d] = await tx.select({ code: divinite.code }).from(divinite).where(eq(divinite.code, donnees.god));
-    if (!d) throw new SauvegardeRefusee(`Divinité inconnue : ${donnees.god}`);
     const [depart] = await tx.select({ id: zone.id }).from(zone).where(eq(zone.code, 'agora'));
 
     const [nouveau] = await tx
@@ -222,7 +221,7 @@ export async function creerPersonnage(
       .values({
         compteId,
         classeId: c.id,
-        diviniteCode: d.code,
+        diviniteCode: null,
         zoneId: depart.id,
         nom: donnees.heroName,
         pv: c.pvBase,
@@ -286,6 +285,8 @@ export async function sauvegarderPersonnage(
         pvMax: sauvegarde.maxHp,
         piecesOr: sauvegarde.gold,
         zoneId: zoneActuelle.id,
+        // dieu actif (undefined = ancien client : on ne touche pas a la colonne)
+        ...(sauvegarde.god !== undefined ? { diviniteCode: sauvegarde.god } : {}),
         modeVue: zoneActuelle.modeVue,
         ...(sauvegarde.position ? { positionX: sauvegarde.position.x, positionY: sauvegarde.position.y } : {}),
         progression: sauvegarde.progression,
