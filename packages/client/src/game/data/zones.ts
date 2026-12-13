@@ -139,14 +139,15 @@ const templeDieux: ZoneDefinition = {
   width: TEMPLE.W,
   height: TEMPLE.H,
   cameraMargin: 0,
-  defaultSpawn: { x: 46, y: TEMPLE.SOL - PLAYER_HALF },
+  // on arrive par le portail, au centre de la salle (il ne renvoie a l'Agora qu'apres en etre sorti)
+  defaultSpawn: { x: TEMPLE.portail.x, y: TEMPLE.SOL - PLAYER_HALF },
   solids: [{ x: 0, y: TEMPLE.SOL, w: TEMPLE.W, h: TEMPLE.H - TEMPLE.SOL, look: 'wall' }],
   portals: [
     {
       id: 'temple_to_agora',
-      x: 0,
+      x: TEMPLE.portail.x - 10,
       y: TEMPLE.SOL - 56,
-      w: 30,
+      w: 20,
       h: 56,
       toZone: 'agora',
       spawnX: TEMPLE_PORTAL.x,
@@ -225,7 +226,7 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
         w: 40,
         h: 22,
         toZone: 'temple_dieux',
-        spawnX: 46,
+        spawnX: TEMPLE.portail.x,
         spawnY: TEMPLE.SOL - PLAYER_HALF,
         label: 'Le Panthéon'
       },

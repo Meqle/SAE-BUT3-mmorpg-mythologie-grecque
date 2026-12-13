@@ -278,6 +278,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       let dashTimer = 0;
       let iFrames = 0;
       let portalLockTimer = 0;
+      // arrivee SUR un portail (ex. centre du Pantheon) : il ne se declenche qu'apres en etre sorti
+      let portalArmed = true;
       let previousJump = false;
       let previousUp = false;
       let previousDown = false;
@@ -365,6 +367,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         player.vy = 0;
         lastView = null;
         portalLockTimer = 0.65;
+        portalArmed = false;
 
         const readyQuests = recordQuestEvent(stateRef.current, 'enter_zone', zoneId);
         if (readyQuests.length > 0) showToast(`Objectif accompli : ${readyQuests[0]}`);
@@ -1203,7 +1206,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         // 4. Portails de changement de zone
         if (portalLockTimer <= 0) {
           const portal = zonePortalAt(player, zone);
-          if (portal) {
+          if (!portal) portalArmed = true;
+          if (portal && portalArmed) {
             if (portal.requiredQuestCompleted && stateRef.current.quests[portal.requiredQuestCompleted]?.status !== 'completed') {
               showToast(portal.lockedHint ?? 'Passage verrouillé.');
               portalLockTimer = 1.6;

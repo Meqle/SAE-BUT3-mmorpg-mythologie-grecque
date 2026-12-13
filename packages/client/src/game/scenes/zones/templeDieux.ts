@@ -103,7 +103,17 @@ export function createTempleScene(): Scene {
       return { god: k.dieu, x: k.x, f: FW + (1 - FW) * k.prof, c, holo, beam, ray, holoY, focus: 0, flash: 0 };
     });
 
-  // autel d'offrande au centre (allume quand le heros a un dieu)
+  // portail vers l'Agora, au centre de la salle : le meme que sur l'Agora (4 images en boucle)
+  const gateFrames = [1, 2, 3, 4].map((i) => templeTexture(`portail_${i}`));
+  const gateHalo = new Graphics();
+  for (let r = 40; r > 0; r -= 7) gateHalo.ellipse(P.portail.x, P.portail.b - 40, r * 0.7, r).fill({ color: 0x9fd8ff, alpha: 0.05 });
+  gateHalo.blendMode = 'add';
+  const gate = new Sprite(gateFrames[0]);
+  gate.anchor.set(0.5, 1);
+  gate.position.set(P.portail.x, P.portail.b);
+  world.addChild(gateHalo, gate);
+
+  // autel d'offrande (allume quand le heros a un dieu)
   const autel = new Sprite(templeTexture('autel_eteint'));
   autel.anchor.set(0.5, 1);
   autel.position.set(P.autel.x, P.autel.b);
@@ -151,6 +161,8 @@ export function createTempleScene(): Scene {
       wall.x = off(P.W / 2, FW);
       oculus.x = wall.x;
       oculus.alpha = 0.85 + Math.sin(time * 0.7) * 0.15;
+      gate.texture = gateFrames[Math.floor(time * 6) % 4];
+      gateHalo.alpha = 0.7 + Math.sin(time * 2) * 0.3;
       fireGlow.alpha = 0.75 + 0.15 * Math.sin(time * 9) + 0.1 * Math.sin(time * 23);
       for (const k of cols) {
         k.c.x = off(k.x, k.f);

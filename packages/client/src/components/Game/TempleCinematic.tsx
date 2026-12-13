@@ -1,6 +1,6 @@
 // Cinematique de la premiere arrivee au temple des dieux (vue isometrique, ~7 s) :
 // la camera descend vers la porte du temple, titre « Le Panthéon », fondu blanc -> salle des dieux.
-// Images : public/assets/mythos/temple/cinematique (montage P30 : fond, ile du temple detouree, nuages).
+// Images : public/assets/mythos/temple/cinematique (fond P30b, ile du temple en vrai isometrique P30 v2, nuages).
 // Clic, Entree ou Echap : passer.
 import { useEffect, useRef } from 'react';
 
@@ -39,14 +39,14 @@ export function TempleCinematic({ onEnd }: { onEnd: () => void }) {
       <style>{CSS}</style>
       {/* scene 16:9 qui couvre l'ecran ; la camera zoome vers la porte du temple */}
       <div style={{ position: 'absolute', left: '50%', top: '50%', width: 'max(100vw, 177.78dvh)', height: 'max(56.25vw, 100dvh)', transform: 'translate(-50%, -50%)' }}>
-        <div style={{ position: 'absolute', inset: 0, transformOrigin: '58.5% 66%', animation: `tc-camera ${DUREE}ms ease-in-out forwards` }}>
+        <div style={{ position: 'absolute', inset: 0, transformOrigin: '60.4% 62.7%', animation: `tc-camera ${DUREE}ms ease-in-out forwards` }}>
           <img src={`${DIR}/fond.png`} alt="" style={{ ...pixel, inset: 0, width: '100%', height: '100%' }} />
           <div style={{ position: 'absolute', left: 0, top: '4%', width: '200%', height: '17%', display: 'flex', animation: 'tc-nuages 40s linear infinite', opacity: 0.9 }}>
             <img src={`${DIR}/nuages.png`} alt="" style={{ width: '50%', height: '100%', imageRendering: 'pixelated' }} />
             <img src={`${DIR}/nuages.png`} alt="" style={{ width: '50%', height: '100%', imageRendering: 'pixelated' }} />
           </div>
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(125deg, rgba(255,236,170,0.55) 0%, rgba(255,236,170,0) 38%)', mixBlendMode: 'screen', animation: 'tc-rayons 3s ease-in-out infinite' }} />
-          <img src={`${DIR}/ile.png`} alt="" style={{ ...pixel, left: '16.5%', top: '29.2%', width: '82.8%' }} />
+          <img src={`${DIR}/ile.png`} alt="" style={{ ...pixel, left: '36.6%', top: '24.7%', width: '59.5%' }} />
         </div>
       </div>
 

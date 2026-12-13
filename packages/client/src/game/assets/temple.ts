@@ -14,6 +14,7 @@ export interface TemplePlan {
   colonnes: TempleColumn[];
   decor: { k: string; x: number; b: number }[];
   autel: { x: number; b: number };
+  portail: { x: number; b: number }; // portail vers l'Agora (arrivee et depart), au centre
 }
 export const TEMPLE_PLAN = PLAN as TemplePlan;
 
