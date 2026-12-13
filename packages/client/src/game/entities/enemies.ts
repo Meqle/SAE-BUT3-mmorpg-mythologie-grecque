@@ -223,13 +223,13 @@ export interface EnemyEntity {
 }
 
 // --- ennemis en sprites pixel art (squelette, minotaure en vue de dessus) ---
-type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie' | 'automate' | 'serpent_lerne' | 'centaure' | 'gardien_airain';
-const MONSTRES = ['satyre', 'harpie', 'automate', 'serpent_lerne', 'centaure', 'gardien_airain'] as const;
+type SpriteKind = 'squelette' | 'minotaure' | 'satyre' | 'harpie' | 'automate' | 'serpent_lerne' | 'centaure' | 'gardien_airain' | 'hydre_lerne' | 'sentinelle_poseidon';
+const MONSTRES = ['satyre', 'harpie', 'automate', 'serpent_lerne', 'centaure', 'gardien_airain', 'hydre_lerne', 'sentinelle_poseidon'] as const;
 const isMonstre = (k: SpriteKind): k is (typeof MONSTRES)[number] => (MONSTRES as readonly string[]).includes(k);
 // monstres qui existent aussi en vue de cote (une seule ligne, retournee par body.scale.x)
-const SIDE_KINDS: SpriteKind[] = ['harpie'];
+const SIDE_KINDS: SpriteKind[] = ['harpie', 'sentinelle_poseidon'];
 // boss en sprites (cases 128x128) : ombre plus large
-const BOSS_KINDS: SpriteKind[] = ['centaure', 'gardien_airain'];
+const BOSS_KINDS: SpriteKind[] = ['centaure', 'gardien_airain', 'hydre_lerne', 'sentinelle_poseidon'];
 const MO_WALK_FPS = 8;
 const MO_ATK_FPS = 12;
 const MO_DEATH_FPS = 8;
@@ -251,8 +251,8 @@ interface EnemyRig {
 // pieds du sprite sous le centre de collision, et hauteur de la barre de vie
 // echelle d'affichage : le squelette est un peu plus petit que le heros (46 px)
 const RIG_SCALE: Partial<Record<SpriteKind, number>> = { squelette: 0.82 };
-const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12, automate: 12, serpent_lerne: 12, centaure: 16, gardien_airain: 18 };
-const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62, automate: -64, serpent_lerne: -48, centaure: -96, gardien_airain: -112 };
+const RIG_FEET: Record<SpriteKind, number> = { squelette: 12, minotaure: 24, satyre: 12, harpie: 12, automate: 12, serpent_lerne: 12, centaure: 16, gardien_airain: 18, hydre_lerne: 18, sentinelle_poseidon: 18 };
+const RIG_BAR_Y: Record<SpriteKind, number> = { squelette: -36, minotaure: -88, satyre: -56, harpie: -62, automate: -64, serpent_lerne: -48, centaure: -96, gardien_airain: -112, hydre_lerne: -104, sentinelle_poseidon: -108 };
 const SQ_WALK_FPS = 8;
 const SQ_ATK_FPS = 12;
 const SQ_DEATH_FPS = 8;
