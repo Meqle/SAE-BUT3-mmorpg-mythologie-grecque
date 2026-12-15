@@ -5,16 +5,16 @@ Pôle Base de données. Permet aux joueurs de créer un compte, de se connecter 
 ## Fonctionnement
 
 ```
-Inscription   pseudo + email + mot de passe  ->  hachage Argon2id  ->  table COMPTE  ->  jeton
-Connexion     pseudo (ou email) + mot de passe  ->  vérification     ->  jeton
-Ensuite       le client envoie le jeton dans l'en-tête Authorization à chaque requête
+Inscription   pseudo + email + mot de passe  ->  hachage Argon2id  ->  compte + cookie HttpOnly
+Connexion     pseudo (ou email) + mot de passe  ->  vérification     ->  cookie HttpOnly
+Ensuite       le navigateur envoie le cookie de session aux routes API de même origine
 ```
 
 | Route | Corps de la requête | Réponse |
 |---|---|---|
-| `POST /api/auth/register` | `{ "email", "pseudo", "motDePasse" }` | `201 { jeton, compte }` |
-| `POST /api/auth/login` | `{ "identifiant", "motDePasse" }` (pseudo ou email) | `200 { jeton, compte }` |
-| `GET /api/auth/me` | en-tête `Authorization: Bearer <jeton>` | `200 { compte }` |
+| `POST /api/auth/register` | `{ "email", "pseudo", "motDePasse" }` | `201 { compte }` + cookie HttpOnly |
+| `POST /api/auth/login` | `{ "identifiant", "motDePasse" }` (pseudo ou email) | `200 { compte }` + cookie HttpOnly |
+| `GET /api/auth/me` | cookie de session ou en-tête `Authorization: Bearer <jeton>` | `200 { compte }` |
 
 En cas d'erreur, la réponse contient `{ "erreur": "message lisible" }` :
 
@@ -26,18 +26,21 @@ En cas d'erreur, la réponse contient `{ "erreur": "message lisible" }` :
 | 409 | Pseudo ou email déjà utilisé |
 | 503 | Base de données injoignable |
 
-Le jeton est valable 2 heures. Le hash du mot de passe n'est jamais renvoyé au client.
+La session est valable 2 heures et peut être révoquée via Redis. Le hash et le jeton ne sont jamais
+renvoyés dans le JSON d'authentification.
 
 ## Sécurité
 
 - Mots de passe hachés avec **Argon2id** (réglages OWASP) : jamais stockés en clair.
 - Même message d'erreur que le pseudo soit inconnu ou le mot de passe faux, et même temps de réponse : on ne révèle pas quels comptes existent.
 - Jetons **JWT** signés avec `JWT_SECRET` : un jeton modifié est refusé.
+- Cookie de session `HttpOnly`, `SameSite=Strict`, avec `Secure` contrôlé par `COOKIE_SECURE=true` en HTTPS.
 - L'unicité du pseudo et de l'email est garantie par la base (index `UNIQUE` insensibles à la casse).
 
 ## Configuration
 
-Dans le `.env` à la racine, définir un secret d'au moins 32 caractères. Pour en générer un :
+Dans le `.env` à la racine, définir `JWT_SECRET` (au moins 32 caractères) et utiliser
+`COOKIE_SECURE=true` quand le site est servi en HTTPS. Pour générer le secret :
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Application, Container } from 'pixi.js';
-import { GODS_LORE, PLAYER_HALF, ServerInfo, ViewMode } from '@greek-myth/shared';
+import { CombatVisualEvent, GODS_LORE, PLAYER_HALF, PlayerState, ServerInfo } from '@greek-myth/shared';
 import { placeLayer, View, viewAround } from '../../game/camera';
 import { DIVINE_SKILLS, HERO_CLASSES } from '../../game/data/classes';
 import { ITEMS, RARITY_HEX, RARITY_LABEL } from '../../game/data/items';
@@ -59,17 +59,22 @@ interface GameCanvasProps {
   server: ServerInfo;
   initialState: GameProgressState;
   onLeave: () => void;
+  onSaveState?: (state: GameProgressState) => void;
 }
 
 const INPUT_INTERVAL_MS = 50;
 
-export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
+export function GameCanvas({ server, initialState, onLeave, onSaveState }: GameCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const screen = useScreen();
 
   const stateRef = useRef<GameProgressState>(JSON.parse(JSON.stringify(initialState)) as GameProgressState);
   const [uiState, setUiState] = useState<GameProgressState>(() => JSON.parse(JSON.stringify(initialState)) as GameProgressState);
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+  const [partyMembers, setPartyMembers] = useState<PlayerState[]>([]);
+  const [isInParty, setIsInParty] = useState(false);
+  const [partyInviteTarget, setPartyInviteTarget] = useState<{ id: string; username: string } | null>(null);
+  const [incomingPartyInvite, setIncomingPartyInvite] = useState<{ inviteId: string; inviterName: string } | null>(null);
   const settingsRef = useRef<GameSettings>(settings);
   settingsRef.current = settings;
 
@@ -100,6 +105,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
     dash: () => void;
     potion: (itemId?: string) => void;
     interact: () => void;
+    inviteToParty: (targetId: string) => void;
+    respondToPartyInvite: (inviteId: string, accept: boolean) => void;
+    leaveParty: () => void;
     refreshNpcBadges: () => void;
     travelToZone: (zoneId: ZoneId) => void;
     castActiveSkill: (skillId: string) => void;
@@ -117,12 +125,17 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
     bannerTimerRef.current = window.setTimeout(() => setZoneBanner(false), 2600);
   }, []);
 
+  const persistCurrentState = useCallback(() => {
+    saveGameState(stateRef.current);
+    onSaveState?.(stateRef.current);
+  }, [onSaveState]);
+
   const syncUi = useCallback((persist = false) => {
     const snapshot = JSON.parse(JSON.stringify(stateRef.current)) as GameProgressState;
     setUiState(snapshot);
-    if (persist) saveGameState(stateRef.current);
+    if (persist) persistCurrentState();
     actionsRef.current?.refreshNpcBadges();
-  }, []);
+  }, [persistCurrentState]);
 
   const handleSettingsChange = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -132,8 +145,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
     sound.setEnabled(next.soundEnabled);
   }, []);
 
-  const modalOpen = showPrologue || pauseOpen || worldMapOpen || dialogue !== null || modalTab !== null;
-  pausedRef.current = showPrologue || pauseOpen || worldMapOpen;
+  const modalOpen = showPrologue || pauseOpen || worldMapOpen || dialogue !== null || modalTab !== null
+    || partyInviteTarget !== null || incomingPartyInvite !== null;
+  pausedRef.current = showPrologue || pauseOpen || worldMapOpen || partyInviteTarget !== null || incomingPartyInvite !== null;
 
   useEffect(() => {
     keyboardRef.current?.setBlocked(modalOpen);
@@ -145,8 +159,13 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       if (e.code === 'Escape') {
         if (showPrologue) {
           stateRef.current.prologueSeen = true;
-          saveGameState(stateRef.current);
+          persistCurrentState();
           setShowPrologue(false);
+        } else if (partyInviteTarget) {
+          setPartyInviteTarget(null);
+        } else if (incomingPartyInvite) {
+          actionsRef.current?.respondToPartyInvite(incomingPartyInvite.inviteId, false);
+          setIncomingPartyInvite(null);
         } else if (dialogue) {
           setDialogue(null);
         } else if (worldMapOpen) {
@@ -173,7 +192,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [showPrologue, pauseOpen, worldMapOpen, dialogue, modalTab]);
+  }, [showPrologue, pauseOpen, worldMapOpen, dialogue, modalTab, partyInviteTarget, incomingPartyInvite, persistCurrentState]);
 
   useEffect(() => {
     let app: Application | null = null;
@@ -189,7 +208,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       username: stateRef.current.heroName,
       god: stateRef.current.god,
       getViewMode: () => currentZone().viewMode,
-      onStatus: (s) => { if (!cleanedUp) setStatus(s); }
+      onStatus: (s) => { if (!cleanedUp) setStatus(s); },
+      onPartyInvite: (invite) => {
+        if (!cleanedUp) setIncomingPartyInvite(invite);
+      }
     });
     sound.setEnabled(settingsRef.current.soundEnabled);
     const keyboard = createKeyboard(settingsRef.current);
@@ -228,7 +250,12 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       const enemyLayer = depthLayer;
       const playerLayer = depthLayer;
       const dust = createDust();
-      const fx = createCombatFxLayer();
+      let combatVisualSource: 'player' | 'enemy' = 'player';
+      let applyingRemoteCombatVisual = false;
+      const queuedCombatVisuals: { sourceType: 'player' | 'enemy'; event: CombatVisualEvent }[] = [];
+      const fx = createCombatFxLayer((event) => {
+        if (!applyingRemoteCombatVisual) queuedCombatVisuals.push({ sourceType: combatVisualSource, event });
+      });
       actors.addChild(depthLayer, dust.graphics, fx.container);
 
       const hero = createHero(stateRef.current.heroName, hexColor(godLore.color), true, stateRef.current.heroClass);
@@ -242,8 +269,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
       const startZone = currentZone();
       const player = {
-        x: startZone.defaultSpawn.x,
-        y: startZone.defaultSpawn.y,
+        x: initialState.position?.x ?? startZone.defaultSpawn.x,
+        y: initialState.position?.y ?? startZone.defaultSpawn.y,
         vx: 0,
         vy: 0,
         isGrounded: true
@@ -329,9 +356,16 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           enemyLayer.addChild(entity.container);
           return entity;
         });
+        connection.sendEnemyDefinitions(zoneId, enemies.map((enemy) => ({
+          id: enemy.spawnId,
+          maxHp: enemy.maxHp,
+          x: enemy.homeX,
+          y: enemy.homeY
+        })));
 
         player.x = spawnX ?? zone.defaultSpawn.x;
         player.y = spawnY ?? zone.defaultSpawn.y;
+        stateRef.current.position = { x: player.x, y: player.y };
         player.vx = 0;
         player.vy = 0;
         lastView = null;
@@ -355,6 +389,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           fx.spawnText(enemy.x, enemy.y - 26, isCrit ? `CRIT -${dmg}` : `-${dmg}`, isCrit ? COLORS.gold : 0xfff1f2, isCrit ? 15 : 13);
         }
         enemy.hp = Math.max(0, enemy.hp - dmg);
+        connection.sendEnemyDamage(stateRef.current.zoneId, enemy.spawnId, dmg);
         enemy.hitFlash = 0.15;
         sound.playHit(isCrit);
         cameraShake = Math.max(cameraShake, isCrit ? 4.5 : 2.2);
@@ -364,7 +399,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
         if (enemy.hp <= 0) {
           enemy.alive = false;
-          enemy.respawnTimer = enemy.respawnSeconds;
+          enemy.respawnTimer = 60;
           if (!startEnemyDeath(enemy, performance.now() / 1000)) enemy.container.visible = false;
           const arch = ENEMY_ARCHETYPES[enemy.type];
           dust.burst(enemy.x, enemy.y);
@@ -483,6 +518,21 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         facingDir = Math.cos(angle) >= 0 ? 1 : -1;
         hero.face(facingDir);
         if (zone.viewMode === 'top-down') hero.aimAngle(angle);
+
+        if (settingsRef.current.pvpEnabled && !zone.safeZone) {
+          const pvpRange = Math.max(cls.attackRange, 60) + 18;
+          for (const target of connection.players.values()) {
+            if (target.id === connection.getPlayerId() || target.currentZoneId !== zone.id || !target.pvpEnabled) continue;
+            const dx = target.position.x - player.x;
+            const dy = target.position.y - player.y;
+            const distance = Math.hypot(dx, dy);
+            const targetAngle = Math.atan2(dy, dx);
+            const angleDifference = Math.abs(Math.atan2(Math.sin(targetAngle - angle), Math.cos(targetAngle - angle)));
+            if (distance <= pvpRange && angleDifference < 1.15) {
+              connection.sendPlayerDamage(target.id, Math.round(stats.attack * (isFinisher ? 1.45 : 1)), angle);
+            }
+          }
+        }
 
         if (cls.isRanged) {
           const speed = cls.projectileSpeed;
@@ -618,7 +668,18 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         syncUi(true);
       };
 
-      const findNearestInteraction = (): { kind: 'npc'; npcId: string; label: string } | { kind: 'obj'; sprite: InteractableSprite; label: string } | null => {
+      const findNearestInteraction = (): { kind: 'player'; player: PlayerState; label: string } | { kind: 'npc'; npcId: string; label: string } | { kind: 'obj'; sprite: InteractableSprite; label: string } | null => {
+        const myId = connection.getPlayerId();
+        let nearestPlayer: PlayerState | null = null;
+        let playerDistance = 84;
+        for (const other of connection.players.values()) {
+          if (other.id === myId || other.partyId || other.currentZoneId !== stateRef.current.zoneId) continue;
+          const distance = Math.hypot(other.position.x - player.x, other.position.y - player.y);
+          if (distance < playerDistance) {
+            playerDistance = distance;
+            nearestPlayer = other;
+          }
+        }
         let bestDist = 66;
         let bestNpc: string | null = null;
         for (const npc of npcs) {
@@ -644,6 +705,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
             return { kind: 'obj', sprite, label: def.label };
           }
         }
+        if (nearestPlayer) return { kind: 'player', player: nearestPlayer, label: `Inviter ${nearestPlayer.username} dans votre groupe` };
         return null;
       };
 
@@ -828,6 +890,11 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           return;
         }
 
+        if (nearest.kind === 'player') {
+          setPartyInviteTarget({ id: nearest.player.id, username: nearest.player.username });
+          return;
+        }
+
         if (nearest.kind === 'npc') {
           setDialogue(resolveNpcDialogue(stateRef.current, nearest.npcId));
           return;
@@ -908,6 +975,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         dash: performDash,
         potion: performPotion,
         interact: performInteract,
+        inviteToParty: (targetId) => connection.inviteToParty(targetId),
+        respondToPartyInvite: (inviteId, accept) => connection.respondToPartyInvite(inviteId, accept),
+        leaveParty: () => connection.leaveParty(),
         refreshNpcBadges,
         castActiveSkill,
         travelToZone: (targetZone: ZoneId) => {
@@ -939,7 +1009,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
       app.canvas.addEventListener('pointerdown', onPointerDown);
       app.canvas.addEventListener('contextmenu', onContextMenu);
 
-      loadZone(stateRef.current.zoneId);
+      loadZone(stateRef.current.zoneId, stateRef.current.position?.x, stateRef.current.position?.y);
       // outil de dev (captures automatiques) : teleporter le joueur
       if (import.meta.env.DEV) {
         (window as unknown as { __teleport?: (x: number, y: number) => void }).__teleport = (x, y) => {
@@ -952,27 +1022,29 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         (window as unknown as { __anim?: () => string }).__anim = () => debugHeroAnim;
       }
 
-      const syncOthers = (mode: ViewMode, time: number) => {
+      const syncOthers = (time: number) => {
         const myId = connection.getPlayerId();
-        const showRemotes = stateRef.current.zoneId === 'agora';
         for (const [id, state] of connection.players) {
           if (id === myId) continue;
+          const renderState = connection.getInterpolatedPlayer(id, time * 1000) ?? state;
           let other = others.get(id);
           if (!other) {
             const lore = GODS_LORE[state.god];
             other = createHero(state.username, hexColor(lore.color), false);
+            other.container.position.set(renderState.position.x, renderState.position.y);
             playerLayer.addChild(other.container);
             others.set(id, other);
           }
-          other.container.visible = showRemotes;
-          if (!showRemotes) continue;
+          const sameZone = renderState.currentZoneId === stateRef.current.zoneId;
+          other.container.visible = sameZone;
+          if (!sameZone) continue;
           const c = other.container;
-          const dx = state.position.x - c.x;
-          const dy = state.position.y - c.y;
-          other.setView(mode);
+          const dx = renderState.position.x - c.x;
+          const dy = renderState.position.y - c.y;
+          other.setView(renderState.viewMode);
           other.face(dx);
-          other.animate(Math.abs(dx) + Math.abs(dy) > 1, mode === 'side-view' && Math.abs(dy) > 1, time);
-          c.position.set(c.x + (state.position.x - c.x) * 0.45, c.y + (state.position.y - c.y) * 0.45);
+          other.animate(Math.abs(dx) + Math.abs(dy) > 0.5, renderState.viewMode === 'side-view' && Math.abs(dy) > 1, time);
+          c.position.set(renderState.position.x, renderState.position.y);
         }
         for (const [id, other] of others) {
           if (!connection.players.has(id)) {
@@ -985,6 +1057,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
       let inputTimer = 0;
       let hudSyncTimer = 0;
+      let partySyncTimer = 0;
+      let enemyPositionTimer = 0;
+      let saveTimer = 0;
 
       app.ticker.add((ticker) => {
         if (pausedRef.current) return;
@@ -994,6 +1069,78 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         const zone = currentZone();
         const mode = zone.viewMode;
         const stats = getComputedStats(stateRef.current);
+
+        applyingRemoteCombatVisual = true;
+        for (const { event } of connection.drainCombatVisuals()) {
+          if (event.kind === 'slash') {
+            fx.spawnSlash(event.x, event.y, event.angle, event.radius, event.color, event.slashKind);
+          } else if (event.kind === 'projectile') {
+            fx.spawnProjectile(event);
+            fx.projectiles[fx.projectiles.length - 1].visualOnly = true;
+          } else {
+            fx.spawnHazard(event.x, event.y, event.radius, event.delay, event.damage, event.color);
+            fx.hazards[fx.hazards.length - 1].visualOnly = true;
+          }
+        }
+        applyingRemoteCombatVisual = false;
+
+        partySyncTimer += dt;
+        saveTimer += dt;
+        if (saveTimer >= 30) {
+          saveTimer = 0;
+          stateRef.current.position = { x: player.x, y: player.y };
+          persistCurrentState();
+        }
+        if (partySyncTimer >= 0.25) {
+          partySyncTimer = 0;
+          const ownId = connection.getPlayerId();
+          const ownState = ownId ? connection.players.get(ownId) : undefined;
+          setIsInParty(Boolean(ownState?.partyId));
+          setPartyMembers(ownState?.partyId
+            ? Array.from(connection.players.values()).filter((member) =>
+              member.id !== ownId && member.partyId === ownState.partyId && member.currentZoneId === stateRef.current.zoneId
+            )
+            : []);
+          if (ownState && ownState.hp < stateRef.current.hp) {
+            stateRef.current.hp = ownState.hp;
+            if (ownState.hp <= 0) pendingRespawn = true;
+            syncUi(false);
+          }
+        }
+
+        for (const enemy of enemies) {
+          const shared = connection.enemies.get(enemy.spawnId);
+          if (!shared) continue;
+          if (enemy.hp !== shared.hp) {
+            enemy.hp = shared.hp;
+            redrawEnemyHp(enemy);
+          }
+          if (!connection.isEnemyHost()) {
+            const renderEnemy = connection.getInterpolatedEnemy(enemy.spawnId, time * 1000) ?? shared;
+            enemy.x = renderEnemy.x;
+            enemy.y = renderEnemy.y;
+            enemy.state = renderEnemy.state;
+            enemy.stateTimer = renderEnemy.stateTimer;
+            enemy.aimAngle = renderEnemy.aimAngle;
+            enemy.dashVx = renderEnemy.dashVx;
+            enemy.dashVy = renderEnemy.dashVy;
+          }
+          if (!shared.alive && enemy.alive) {
+            enemy.alive = false;
+            enemy.respawnTimer = shared.respawnAt === null ? 0 : Math.max(0, (shared.respawnAt - Date.now()) / 1000);
+            if (!startEnemyDeath(enemy, time)) enemy.container.visible = false;
+          } else if (shared.alive && !enemy.alive) {
+            enemy.alive = true;
+            enemy.hp = enemy.maxHp;
+            enemy.x = enemy.homeX;
+            enemy.y = enemy.homeY;
+            enemy.state = 'patrol';
+            enemy.respawnTimer = 0;
+            redrawEnemyHp(enemy);
+          } else if (!shared.alive && shared.respawnAt !== null) {
+            enemy.respawnTimer = Math.max(0, (shared.respawnAt - Date.now()) / 1000);
+          }
+        }
 
         if (pendingRespawn) {
           pendingRespawn = false;
@@ -1045,12 +1192,27 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         inputTimer += ticker.deltaMS;
         if (inputTimer >= INPUT_INTERVAL_MS) {
           inputTimer %= INPUT_INTERVAL_MS;
+          const statsNow = getComputedStats(stateRef.current);
           connection.sendInput({
-            up: keyboard.isUp(),
-            down: keyboard.isDown(),
-            left: keyboard.isLeft(),
-            right: keyboard.isRight(),
-            jump: keyboard.isJump()
+            zoneId: stateRef.current.zoneId,
+            position: {
+              ...player,
+              direction: mode === 'side-view'
+                ? (facingDir < 0 ? 'left' : 'right')
+                : Math.abs(Math.cos(facingAngle)) > Math.abs(Math.sin(facingAngle))
+                  ? (Math.cos(facingAngle) < 0 ? 'left' : 'right')
+                  : (Math.sin(facingAngle) < 0 ? 'up' : 'down')
+            },
+            hp: stateRef.current.hp,
+            maxHp: statsNow.maxHp,
+            pvpEnabled: settingsRef.current.pvpEnabled,
+            keys: {
+              up: keyboard.isUp(),
+              down: keyboard.isDown(),
+              left: keyboard.isLeft(),
+              right: keyboard.isRight(),
+              jump: keyboard.isJump()
+            }
           });
         }
 
@@ -1130,6 +1292,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         }
 
         // 5. IA ennemis diversifiee par archetype
+        combatVisualSource = 'enemy';
         for (const enemy of enemies) {
           const arch = ENEMY_ARCHETYPES[enemy.type];
           if (!enemy.alive) {
@@ -1146,6 +1309,11 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
               }
               redrawEnemyHp(enemy);
             }
+            continue;
+          }
+
+          if (!connection.isEnemyHost()) {
+            updateEnemyVisual(enemy, time, mode);
             continue;
           }
 
@@ -1458,6 +1626,30 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
           updateEnemyVisual(enemy, time, mode);
         }
+        combatVisualSource = 'player';
+
+        enemyPositionTimer += dt;
+        if (enemyPositionTimer >= 0.1) {
+          enemyPositionTimer = 0;
+          if (connection.isEnemyHost()) {
+            connection.sendEnemyPositions(zone.id, enemies.filter((enemy) => enemy.alive)
+              .map((enemy) => ({
+                id: enemy.spawnId,
+                x: enemy.x,
+                y: enemy.y,
+                state: enemy.state,
+                stateTimer: enemy.stateTimer,
+                aimAngle: enemy.aimAngle,
+                dashVx: enemy.dashVx,
+                dashVy: enemy.dashVy
+              })));
+          }
+        }
+        const queuedVisuals = queuedCombatVisuals.splice(0, queuedCombatVisuals.length);
+        if (queuedVisuals.length > 0) {
+          connection.sendCombatVisuals(zone.id, 'player', queuedVisuals.filter((entry) => entry.sourceType === 'player').map((entry) => entry.event));
+          connection.sendCombatVisuals(zone.id, 'enemy', queuedVisuals.filter((entry) => entry.sourceType === 'enemy').map((entry) => entry.event));
+        }
 
         // 6. Zones de danger telegraphees (foudre/eau du boss)
         for (let i = fx.hazards.length - 1; i >= 0; i--) {
@@ -1465,8 +1657,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           const h = fx.hazards[i];
           h.delay -= dt;
           if (h.delay <= 0) {
+            applyingRemoteCombatVisual = true;
             fx.spawnSlash(h.x, h.y, 0, h.radius, h.color, 'bolt');
-            if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + 14) {
+            applyingRemoteCombatVisual = false;
+            if (!h.visualOnly && Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + 14) {
               damagePlayer(h.damage, h.x);
             }
             fx.hazards.splice(i, 1);
@@ -1484,6 +1678,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
             fx.projectiles.splice(i, 1);
             continue;
           }
+          if (p.visualOnly) continue;
 
           if (p.fromPlayer) {
             let hit = false;
@@ -1559,7 +1754,8 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         hero.face(player.vx);
         hero.animate(moving, airborne, time);
         hero.container.position.set(player.x, player.y);
-        syncOthers(mode, time);
+        stateRef.current.position = { x: player.x, y: player.y };
+        syncOthers(time);
         // etiquette du heros remontee au-dessus de celle d'un PNJ tout proche (sinon les noms se chevauchent)
         {
           let lift = 0;
@@ -1705,7 +1901,7 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
 
     return () => {
       cleanedUp = true;
-      saveGameState(stateRef.current);
+      persistCurrentState();
       connection.close();
       keyboard.dispose();
       keyboardRef.current = null;
@@ -1717,11 +1913,11 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         // ignore
       }
     };
-  }, [server.id, showToast, flashZoneBanner, syncUi]);
+  }, [server.id, showToast, flashZoneBanner, syncUi, persistCurrentState]);
 
   const handleFinishPrologue = () => {
     stateRef.current.prologueSeen = true;
-    saveGameState(stateRef.current);
+    persistCurrentState();
     setShowPrologue(false);
   };
 
@@ -1819,6 +2015,10 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         zone={activeZone}
         state={uiState}
         settings={settings}
+        partyMembers={partyMembers}
+        isInParty={isInParty}
+        partyInviteTarget={partyInviteTarget}
+        incomingPartyInvite={incomingPartyInvite}
         specialCooldown={specialCd}
         dashCooldown={dashCd}
         activeSkillCooldowns={activeSkillCds}
@@ -1838,9 +2038,20 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
         onTriggerInteract={() => actionsRef.current?.interact()}
         onOpenModal={(tab) => { setCraftStation('pocket'); setModalTab(tab); }}
         onOpenPause={() => setPauseOpen(true)}
+        onTogglePartyPanel={() => handleSettingsChange({ ...settingsRef.current, showPartyPanel: !settingsRef.current.showPartyPanel })}
+        onLeaveParty={() => actionsRef.current?.leaveParty()}
+        onConfirmPartyInvite={() => {
+          if (partyInviteTarget) actionsRef.current?.inviteToParty(partyInviteTarget.id);
+          setPartyInviteTarget(null);
+        }}
+        onCancelPartyInvite={() => setPartyInviteTarget(null)}
+        onRespondPartyInvite={(accept) => {
+          if (incomingPartyInvite) actionsRef.current?.respondToPartyInvite(incomingPartyInvite.inviteId, accept);
+          setIncomingPartyInvite(null);
+        }}
         onOpenWorldMap={() => setWorldMapOpen(true)}
         onLeave={() => {
-          saveGameState(stateRef.current);
+          persistCurrentState();
           onLeave();
         }}
       />
@@ -1856,13 +2067,9 @@ export function GameCanvas({ server, initialState, onLeave }: GameCanvasProps) {
           settings={settings}
           bestiaryKills={uiState.bestiaryKills}
           onChangeSettings={handleSettingsChange}
-          onSaveNow={() => {
-            saveGameState(stateRef.current);
-            showToast('Partie sauvegardée');
-          }}
           onResume={() => setPauseOpen(false)}
           onQuitToLobby={() => {
-            saveGameState(stateRef.current);
+            persistCurrentState();
             onLeave();
           }}
         />

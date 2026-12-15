@@ -28,6 +28,7 @@ export interface GameProgressState {
   hp: number;
   gold: number;
   zoneId: ZoneId;
+  position?: { x: number; y: number };
   prologueSeen: boolean;
   inventory: InventorySlot[];
   quests: Record<string, QuestProgress>;

@@ -51,8 +51,11 @@ Le client est disponible sur `http://localhost:5173` et le serveur écoute sur l
 Prérequis : Docker Desktop (ou Docker Engine avec le plugin Docker Compose).
 
 ```bash
-# Construire les images et démarrer le serveur et le client
-docker compose up --build
+# Copier la configuration locale puis définir un JWT_SECRET aléatoire (64 caractères)
+cp .env.example .env
+
+# Construire les images et démarrer le serveur, le client et PostgreSQL local
+docker compose --profile local-db up --build
 ```
 
 Ouvrez `http://localhost:8080` dans deux fenêtres ou navigateurs et choisissez la même salle.
@@ -63,8 +66,24 @@ requêtes HTTP et WebSocket vers le serveur sur le réseau Docker. Pour arrêter
 docker compose down
 ```
 
+Pour un déploiement sur deux VM, déployez PostgreSQL sur la VM base de données et configurez
+`DATABASE_URL` dans le `.env` de la VM jeu avec son adresse privée. N'activez pas le profil
+`local-db` sur cette VM. La base ne doit pas être publiée sur Internet ; autorisez le port 5432
+uniquement depuis l'adresse privée de la VM jeu. Les étapes détaillées de préparation sont dans
+[`packages/server/src/db/README.md`](packages/server/src/db/README.md#deploiement-sur-deux-vm).
+
 Pour tester depuis un autre appareil de votre réseau local, ouvrez `http://<IP_LOCALE_DU_PC>:8080`.
 Le pare-feu du PC doit autoriser le port choisi par `CLIENT_PORT` (8080 par défaut).
+
+## Comptes et sauvegardes
+
+Dans le lobby, ouvrez **Compte** pour créer un compte ou vous connecter. Les sessions utilisent un
+cookie signé, révocable, `HttpOnly` et `SameSite=Strict`; les mots de passe ne sont jamais stockés
+côté client. Réglez `COOKIE_SECURE=true` lorsque le jeu est servi en HTTPS. Les personnages,
+positions, quêtes, inventaires et progression sont sauvegardés dans PostgreSQL.
+L'onglet **Amis** permet d'envoyer, accepter, refuser et retirer des demandes basées sur le compte.
+Un ancien volume PostgreSQL doit recevoir les migrations indiquées dans
+[`packages/server/src/db/README.md`](packages/server/src/db/README.md).
 
 ### Hébergement public et sécurité
 
@@ -74,10 +93,9 @@ ensuite `ALLOWED_ORIGINS` avec l'origine exacte du site, par exemple
 `https://jeu.exemple.fr` (sans chemin), puis redémarrez Compose. La même origine sert le client et
 le WebSocket.
 
-Ce serveur est un prototype anonyme : les pseudonymes et la divinité ne sont pas authentifiés,
-et les salles/états sont perdus au redémarrage. Avant une ouverture publique, ajoutez le flux de
-comptes et de jetons d'accès, des limites anti-abus adaptées à l'hébergement ainsi que la
-persistance des personnages.
+Les sessions de jeu en temps réel restent éphémères, mais les comptes et personnages persistent.
+Avant une ouverture publique, gardez TLS activé, remplacez les secrets d'exemple et limitez le
+pare-feu PostgreSQL à l'adresse privée de la VM jeu.
 
 ## Organisation Git
 

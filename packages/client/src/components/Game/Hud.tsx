@@ -1,6 +1,7 @@
 import { CSSProperties } from 'react';
 import { GodLore, ServerInfo } from '@greek-myth/shared';
-import { Backpack, BookOpen, Coins, Flame, Menu, ScrollText, Sparkles, Swords, Wind, Zap } from 'lucide-react';
+import { Backpack, BookOpen, Coins, Flame, LogOut, Menu, ScrollText, Sparkles, Swords, Users, Wind, Zap } from 'lucide-react';
+import type { PlayerState } from '@greek-myth/shared';
 import { HERO_CLASSES } from '../../game/data/classes';
 import { getUnlockedActiveSkills } from '../../game/data/skillTrees';
 import { QUEST_ORDER, QUESTS } from '../../game/data/story';
@@ -27,6 +28,10 @@ interface HudProps {
   zone: ZoneDefinition;
   state: GameProgressState;
   settings: GameSettings;
+  partyMembers: PlayerState[];
+  isInParty: boolean;
+  partyInviteTarget: { id: string; username: string } | null;
+  incomingPartyInvite: { inviteId: string; inviterName: string } | null;
   specialCooldown: number;
   dashCooldown: number;
   activeSkillCooldowns?: Record<string, number>;
@@ -46,6 +51,11 @@ interface HudProps {
   onTriggerInteract: () => void;
   onOpenModal: (tab: ModalTab) => void;
   onOpenPause: () => void;
+  onTogglePartyPanel: () => void;
+  onLeaveParty: () => void;
+  onConfirmPartyInvite: () => void;
+  onCancelPartyInvite: () => void;
+  onRespondPartyInvite: (accept: boolean) => void;
   onOpenWorldMap: () => void;
   onLeave: () => void;
 }
@@ -71,6 +81,10 @@ export function Hud({
   zone,
   state,
   settings,
+  partyMembers,
+  isInParty,
+  partyInviteTarget,
+  incomingPartyInvite,
   specialCooldown,
   dashCooldown,
   activeSkillCooldowns = {},
@@ -90,6 +104,11 @@ export function Hud({
   onTriggerInteract,
   onOpenModal,
   onOpenPause,
+  onTogglePartyPanel,
+  onLeaveParty,
+  onConfirmPartyInvite,
+  onCancelPartyInvite,
+  onRespondPartyInvite,
   onOpenWorldMap,
   onLeave
 }: HudProps) {
@@ -158,6 +177,33 @@ export function Hud({
 
   return (
     <>
+      {(partyInviteTarget || incomingPartyInvite) && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', background: 'rgba(5, 12, 20, 0.48)', padding: 16 }}>
+          <div style={{ ...panel, position: 'relative', width: 'min(340px, 92vw)', padding: 18, textAlign: 'center' }}>
+            <div style={{ color: GOLD, font: '700 15px Cinzel, serif', marginBottom: 8 }}>
+              {incomingPartyInvite ? 'Invitation de groupe' : 'Inviter dans votre groupe'}
+            </div>
+            <div style={{ fontSize: 13, marginBottom: 16 }}>
+              {incomingPartyInvite
+                ? `${incomingPartyInvite.inviterName} vous invite dans son groupe.`
+                : `Envoyer une invitation à ${partyInviteTarget?.username} ?`}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
+              {incomingPartyInvite ? (
+                <>
+                  <button onClick={() => onRespondPartyInvite(true)} style={{ border: `1px solid ${GOLD}`, borderRadius: 4, padding: '7px 13px', background: GOLD, color: '#1f3550', fontWeight: 700, cursor: 'pointer' }}>Accepter</button>
+                  <button onClick={() => onRespondPartyInvite(false)} style={{ border: `1px solid ${SKY}`, borderRadius: 4, padding: '7px 13px', background: 'transparent', color: MARBLE, cursor: 'pointer' }}>Refuser</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={onConfirmPartyInvite} style={{ border: `1px solid ${GOLD}`, borderRadius: 4, padding: '7px 13px', background: GOLD, color: '#1f3550', fontWeight: 700, cursor: 'pointer' }}>Inviter</button>
+                  <button onClick={onCancelPartyInvite} style={{ border: `1px solid ${SKY}`, borderRadius: 4, padding: '7px 13px', background: 'transparent', color: MARBLE, cursor: 'pointer' }}>Annuler</button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {loadError && (
         <div style={{
           position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
@@ -314,7 +360,7 @@ export function Hud({
       </div>
 
       {/* Haut droite : vraie mini-carte + objectifs discrets */}
-      {!compact && (
+        {!compact && (
         <div style={{
           position: 'absolute',
           top: 12,
@@ -326,6 +372,40 @@ export function Hud({
           gap: 8,
           width: 224
         }}>
+          {settings.showPartyPanel && (
+            <div style={{ ...panel, position: 'relative', width: '100%', padding: '7px 9px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: GOLD, font: '700 11px Cinzel, serif' }}>
+                  <Users size={13} /> Groupe
+                </span>
+                <div style={{ display: 'flex', gap: 7 }}>
+                  {isInParty && <button onClick={onLeaveParty} title="Quitter le groupe" style={{ background: 'transparent', border: 0, color: '#fca5a5', cursor: 'pointer', display: 'flex' }}><LogOut size={14} /></button>}
+                  <button onClick={onTogglePartyPanel} title="Masquer le groupe" style={{ background: 'transparent', border: 0, color: SKY, cursor: 'pointer', display: 'flex' }}>
+                    <Users size={14} />
+                  </button>
+                </div>
+              </div>
+              {partyMembers.length === 0 ? (
+                <div style={{ color: SKY, fontSize: 10 }}>Aucun allié dans cette zone</div>
+              ) : partyMembers.map((member) => (
+                <div key={member.id} style={{ marginTop: 5 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 10 }}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.username}</span>
+                    <span style={{ color: '#86efac', flexShrink: 0 }}>{Math.ceil(member.hp)} / {member.maxHp}</span>
+                  </div>
+                  <div style={{ height: 4, background: 'rgba(10,18,30,0.9)', borderRadius: 2, overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100))}%`, height: '100%', background: '#4ade80' }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!settings.showPartyPanel && (
+            <button onClick={onTogglePartyPanel} title="Afficher le groupe" style={{ ...panel, position: 'relative', padding: 7, cursor: 'pointer', display: 'flex' }}>
+              <Users size={15} color={GOLD} />
+            </button>
+          )}
           {settings.showMinimap && <Minimap zone={zone} markers={minimapMarkers} onOpenWorldMap={onOpenWorldMap} />}
 
           {settings.showQuestTracker && trackedQuests.length > 0 && (
@@ -460,6 +540,9 @@ export function Hud({
 
       {compact && (
         <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 20, display: 'flex', gap: 6 }}>
+          <button onClick={onTogglePartyPanel} aria-label="Groupe" title="Groupe" style={{ ...panel, position: 'relative', padding: 7, cursor: 'pointer', display: 'flex' }}>
+            <Users size={15} color={GOLD} />
+          </button>
           <button onClick={() => onOpenModal('quests')} aria-label="Quêtes" style={{ ...panel, position: 'relative', padding: 7, cursor: 'pointer', display: 'flex' }}>
             <ScrollText size={15} color={GOLD} />
           </button>
@@ -469,6 +552,27 @@ export function Hud({
           <button onClick={onTriggerPotion} aria-label="Potion" style={{ ...panel, position: 'relative', padding: '7px 9px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3, fontSize: 11 }}>
             <Zap size={13} color="#4ade80" /> {potions}
           </button>
+        </div>
+      )}
+      {compact && settings.showPartyPanel && (
+        <div style={{ ...panel, position: 'absolute', top: 54, right: 12, zIndex: 19, width: 'min(230px, 72vw)', padding: '7px 9px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: GOLD, font: '700 11px Cinzel, serif', marginBottom: 5 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Users size={13} /> Groupe</span>
+            {isInParty && <button onClick={onLeaveParty} title="Quitter le groupe" style={{ background: 'transparent', border: 0, color: '#fca5a5', cursor: 'pointer', display: 'flex' }}><LogOut size={14} /></button>}
+          </div>
+          {partyMembers.length === 0 ? (
+            <div style={{ color: SKY, fontSize: 10 }}>Aucun allié dans cette zone</div>
+          ) : partyMembers.map((member) => (
+            <div key={member.id} style={{ marginTop: 5 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 10 }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.username}</span>
+                <span style={{ color: '#86efac', flexShrink: 0 }}>{Math.ceil(member.hp)} / {member.maxHp}</span>
+              </div>
+              <div style={{ height: 4, background: 'rgba(10,18,30,0.9)', borderRadius: 2, overflow: 'hidden' }}>
+                <div style={{ width: `${Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100))}%`, height: '100%', background: '#4ade80' }} />
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </>

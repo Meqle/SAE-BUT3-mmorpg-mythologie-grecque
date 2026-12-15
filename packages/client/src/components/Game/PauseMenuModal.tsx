@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Keyboard as KeyboardIcon, LogOut, Play, RotateCcw, Save, Settings, Skull } from 'lucide-react';
+import { Keyboard as KeyboardIcon, LogOut, Play, RotateCcw, Settings, Skull } from 'lucide-react';
 import {
   ACTION_LABELS,
   ACTION_ORDER,
@@ -16,7 +16,6 @@ interface PauseMenuModalProps {
   settings: GameSettings;
   bestiaryKills?: Record<string, number>;
   onChangeSettings: (next: GameSettings) => void;
-  onSaveNow: () => void;
   onResume: () => void;
   onQuitToLobby: () => void;
 }
@@ -29,7 +28,6 @@ export function PauseMenuModal({
   settings,
   bestiaryKills,
   onChangeSettings,
-  onSaveNow,
   onResume,
   onQuitToLobby
 }: PauseMenuModalProps) {
@@ -148,9 +146,6 @@ export function PauseMenuModal({
             <button onClick={() => setView('settings')} style={menuBtnStyle}>
               <Settings size={16} /> Paramètres & Touches
             </button>
-            <button onClick={onSaveNow} style={menuBtnStyle}>
-              <Save size={16} /> Sauvegarder
-            </button>
             <button
               onClick={onQuitToLobby}
               style={{ ...menuBtnStyle, borderColor: '#f87171', color: '#fecaca', marginTop: 6 }}
@@ -180,7 +175,9 @@ export function PauseMenuModal({
                   { key: 'showMinimap' as const, label: 'Mini-carte' },
                   { key: 'showQuestTracker' as const, label: 'Objectifs' },
                   { key: 'showDamageNumbers' as const, label: 'Dégâts flottants' },
-                  { key: 'soundEnabled' as const, label: 'Effets sonores' }
+                  { key: 'soundEnabled' as const, label: 'Effets sonores' },
+                  { key: 'showPartyPanel' as const, label: 'Afficher le groupe' },
+                  { key: 'pvpEnabled' as const, label: 'Activer le JcJ hors zone sûre' }
                 ].map((opt) => (
                   <label key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
                     <input

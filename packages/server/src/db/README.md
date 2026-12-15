@@ -13,7 +13,7 @@ PostgreSQL reprend aussi ce qui était prévu dans d'autres bases, pour éviter 
 
 | Fichier | Rôle |
 |---|---|
-| `schema.sql` | Crée les 21 tables, leurs contraintes, les triggers et la fonction d'échange |
+| `schema.sql` | Crée les 22 tables, leurs contraintes, les triggers et la fonction d'échange |
 | `referentiels.sql` | **Généré** depuis le code du jeu (`npm run db:synchroniser`) : objets, classes, zones du jeu, quêtes et prérequis. Ne pas modifier à la main |
 | `seed.sql` | Ce qui n'existe que dans la base : 6 divinités, 6 zones de fin de jeu, 6 boss divins et leurs phases |
 | `demo.sql` | Données fictives : 3 joueurs, un échange prêt à tester, une guilde, des amitiés, des quêtes en cours, un extrait de journal |
@@ -28,7 +28,7 @@ Avec Docker, à la racine du dépôt :
 
 ```bash
 cp .env.example .env        # puis changer le mot de passe
-docker compose up -d postgres
+docker compose --profile local-db up -d postgres
 ```
 
 Au **premier** démarrage, Docker exécute automatiquement `schema.sql`, `referentiels.sql`, `seed.sql`, `demo.sql` puis `05_roles.sh`.
@@ -36,14 +36,49 @@ Ces scripts ne sont pas rejoués ensuite. Pour repartir de zéro après une modi
 
 ```bash
 docker compose down -v      # supprime aussi les données
-docker compose up -d postgres
+docker compose --profile local-db up -d postgres
 ```
+
+Cette version ne fournit pas de migration complète depuis les anciens schémas. Pour éviter une base
+incomplète, initialisez une base neuve avec les scripts décrits ci-dessous. Ne rejouez pas seulement
+`schema.sql` sur une base existante : cela ne met pas à niveau ses contraintes et ses triggers.
+Sauvegardez toute base existante avant de la remplacer. Si ses données doivent être conservées,
+attendez une migration dédiée avant de mettre à niveau.
+
+Set `JWT_SECRET` to a random secret of at least 32 characters in the game server environment before
+enabling registration.
 
 Se connecter à la base :
 
 ```bash
 docker compose exec postgres psql -U mythologia -d mythologia
 ```
+
+## Déploiement sur deux VM
+
+La VM jeu peut utiliser une instance PostgreSQL hébergée sur une seconde VM. Le service `postgres`
+de Compose est réservé au développement local (profil `local-db`) ; le serveur lit `DATABASE_URL`
+et n'a pas besoin du conteneur PostgreSQL local.
+
+1. Installez PostgreSQL sur la VM base de données et initialisez-le avec `schema.sql`,
+  `referentiels.sql`, `seed.sql`, `demo.sql` et `05_roles.sh` dans cet ordre. Créez le rôle
+  `mythologia_app` avec un mot de passe dédié.
+2. Configurez PostgreSQL pour écouter sur l'interface privée et ajoutez une règle de pare-feu
+  autorisant le port 5432 uniquement depuis l'adresse privée de la VM jeu. Ne publiez jamais ce
+  port sur Internet.
+3. Dans le `.env` de la VM jeu, définissez `DATABASE_URL` avec l'adresse privée et le rôle limité :
+
+  ```env
+  DATABASE_URL=postgres://mythologia_app:VOTRE_MOT_DE_PASSE@10.0.0.2:5432/mythologia?sslmode=require
+  ```
+
+  Gardez les secrets dans le fichier `.env` non versionné. N'activez pas le profil `local-db` sur
+  la VM jeu. `REDIS_URL` reste indépendant et peut continuer à viser le Redis du compose local.
+4. Depuis la VM jeu, vérifiez l'accès réseau à PostgreSQL puis lancez `npm run db:verifier` avant
+  d'exposer le serveur aux joueurs.
+
+Les sauvegardes doivent être exécutées sur la VM base de données ou vers un stockage distant chiffré.
+Le service Compose `sauvegarde` du profil `local-db` ne sauvegarde que le PostgreSQL local.
 
 ## Mêmes identifiants que le client
 
